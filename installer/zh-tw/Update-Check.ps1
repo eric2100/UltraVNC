@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 $env:PSModulePath = [IO.Path]::Combine($PSHOME, 'Modules')
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$installedTag = 'v1.8.4.6-dev.1'
+$installedTag = 'v1.8.4.6-dev.2'
 $repoUrl = 'https://github.com/eric2100/UltraVNC'
 $releaseApi = 'https://api.github.com/repos/eric2100/UltraVNC/releases?per_page=100'
 $settingsKey = 'HKCU:\Software\UltraVNC\TraditionalChineseUpdate'
@@ -151,6 +151,15 @@ function Show-UpdateMessage {
     [Windows.Forms.MessageBox]::Show($Text, $messages.Title, $Buttons, $Icon)
 }
 
+function Get-UpdateSetting {
+    param([string]$Name)
+
+    $settings = Get-ItemProperty -LiteralPath $settingsKey -ErrorAction SilentlyContinue
+    if ($null -eq $settings) { return }
+    $property = $settings.PSObject.Properties[$Name]
+    if ($null -ne $property) { $property.Value }
+}
+
 function Set-UpdateSetting {
     param([string]$Name, [string]$Type, $Value)
 
@@ -162,7 +171,7 @@ function Invoke-ForkUpdate {
     if ([Security.Principal.WindowsIdentity]::GetCurrent().IsSystem -or
         [Diagnostics.Process]::GetCurrentProcess().SessionId -eq 0) { return }
     Add-Type -AssemblyName System.Windows.Forms
-    $automaticEnabled = (Get-ItemPropertyValue -LiteralPath $settingsKey -Name Automatic -ErrorAction SilentlyContinue) -ne 0
+    $automaticEnabled = (Get-UpdateSetting Automatic) -ne 0
     if ($Mode -eq 'Settings') {
         $state = if ($automaticEnabled) { $messages.Enabled } else { $messages.Disabled }
         $choice = Show-UpdateMessage ($messages.Settings -f $state, [Environment]::NewLine) 'YesNoCancel' 'Question'
@@ -178,7 +187,7 @@ function Invoke-ForkUpdate {
         catch [Threading.AbandonedMutexException] { $locked = $true }
         if (-not $locked) { return }
         if ($Mode -eq 'Automatic') {
-            $lastCheck = Get-ItemPropertyValue -LiteralPath $settingsKey -Name LastCheck -ErrorAction SilentlyContinue
+            $lastCheck = Get-UpdateSetting LastCheck
             if (-not $automaticEnabled -or $lastCheck -gt [datetime]::UtcNow.AddDays(-1).Ticks) { return }
         }
         Set-UpdateSetting LastCheck QWord ([datetime]::UtcNow.Ticks)
@@ -191,7 +200,7 @@ function Invoke-ForkUpdate {
             return
         }
         if ($Mode -eq 'Automatic' -and
-            (Get-ItemPropertyValue -LiteralPath $settingsKey -Name LastNotified -ErrorAction SilentlyContinue) -eq $update.Tag) { return }
+            (Get-UpdateSetting LastNotified) -eq $update.Tag) { return }
         Set-UpdateSetting LastNotified String $update.Tag
         $choice = Show-UpdateMessage ($messages.Available -f $update.Tag, $installedTag, [Environment]::NewLine) 'YesNo' 'Question'
         if ($choice -eq 'Yes') { Start-VerifiedSetup $update }

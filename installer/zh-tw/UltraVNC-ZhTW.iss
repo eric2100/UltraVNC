@@ -157,12 +157,20 @@ zhtw.RemoteProgressInstalling=正在替換程式檔案…
 en.RemoteProgressInstalling=Replacing application files…
 zhtw.RemoteProgressStarting=正在啟動服務並檢查監聽連接埠…
 en.RemoteProgressStarting=Starting the service and checking its listening ports…
-zhtw.RemoteProgressReady=遠端更新已完成。UltraVNC 服務已重新啟動，您可以繼續使用原本的連線方式。
-en.RemoteProgressReady=The update is complete. The UltraVNC service has restarted. You can connect as before.
-zhtw.RemoteProgressFailed=遠端更新未完成。請查看 UltraVNC 安裝目錄中最新的 update-backup-* 資料夾內的 update.log。
-en.RemoteProgressFailed=The update failed. See update.log in the newest update-backup-* folder inside the UltraVNC installation directory.
-zhtw.RemoteProgressTimedOut=背景工作尚未回報結果。更新可在背景繼續。請查看更新記錄，再決定是否重試。
-en.RemoteProgressTimedOut=The background task has not reported a result yet and can continue independently. Check the update log before retrying.
+zhtw.RemoteProgressReady=UltraVNC 服務已重新啟動。請用原本的位址重新連線。
+en.RemoteProgressReady=The UltraVNC service has restarted. Reconnect using the same address.
+zhtw.RemoteProgressFailed=請查看 UltraVNC 安裝目錄中最新的 update-backup-* 資料夾內的 update.log。
+en.RemoteProgressFailed=See update.log in the newest update-backup-* folder inside the UltraVNC installation directory.
+zhtw.RemoteProgressTimedOut=背景工作尚未回報結果。請查看更新記錄，再決定是否重試。
+zhtw.RemoteResultReadyTitle=遠端更新已完成
+zhtw.RemoteResultFailedTitle=遠端更新未完成
+zhtw.RemoteResultPendingTitle=更新仍在背景執行
+zhtw.RemoteResultBack=返回安裝選項 (&B)
+en.RemoteProgressTimedOut=The background task has not reported a result. Check the update log before retrying.
+en.RemoteResultReadyTitle=Remote update complete
+en.RemoteResultFailedTitle=Remote update did not finish
+en.RemoteResultPendingTitle=Update is still running
+en.RemoteResultBack=&Back to installation options
 de.RemoteDeployConfirm=Die VNC-Verbindung wird kurz getrennt. Das Update läuft auf diesem PC weiter und startet den Dienst neu. Update starten?
 fr.RemoteDeployConfirm=La connexion VNC sera brièvement interrompue. La mise à jour continuera sur ce PC et redémarrera le service. Démarrer la mise à jour ?
 it.RemoteDeployConfirm=La connessione VNC si interromperà per breve tempo. L’aggiornamento continuerà su questo PC e riavvierà il servizio. Avviare l’aggiornamento?
@@ -176,9 +184,13 @@ de.RemoteProgressPreparing=Update-Dateien werden vorbereitet und überprüft…
 de.RemoteProgressStopping=UltraVNC-Dienst wird beendet…
 de.RemoteProgressInstalling=Programmdateien werden ersetzt…
 de.RemoteProgressStarting=Dienst wird neu gestartet und Listener werden überprüft…
-de.RemoteProgressReady=Das Update ist abgeschlossen. Der UltraVNC-Dienst wurde neu gestartet. Stellen Sie die Verbindung wie gewohnt her.
-de.RemoteProgressFailed=Das Update ist fehlgeschlagen. Prüfen Sie update.log im neuesten Ordner update-backup-* im UltraVNC-Installationsordner.
-de.RemoteProgressTimedOut=Der Hintergrundtask hat noch kein Ergebnis gemeldet. Prüfen Sie das Update-Protokoll, bevor Sie es erneut versuchen.
+de.RemoteProgressReady=Der UltraVNC-Dienst wurde neu gestartet. Stellen Sie die Verbindung mit derselben Adresse her.
+de.RemoteProgressFailed=Prüfen Sie update.log im neuesten Ordner update-backup-* im UltraVNC-Installationsordner.
+de.RemoteProgressTimedOut=Der Hintergrundtask hat noch kein Ergebnis gemeldet. Prüfen Sie das Update-Protokoll vor einem erneuten Versuch.
+de.RemoteResultReadyTitle=Remote-Update abgeschlossen
+de.RemoteResultFailedTitle=Remote-Update fehlgeschlagen
+de.RemoteResultPendingTitle=Update läuft im Hintergrund
+de.RemoteResultBack=&Zurück zu den Installationsoptionen
 fr.RemoteDeployFailed=Impossible de préparer la mise à jour à distance.
 fr.RemoteProgressTitle=Mise à jour d’UltraVNC
 fr.RemoteProgressDetail=Reconnectez-vous après le redémarrage du service pour voir le résultat.
@@ -186,9 +198,13 @@ fr.RemoteProgressPreparing=Préparation et vérification des fichiers de mise à
 fr.RemoteProgressStopping=Arrêt du service UltraVNC…
 fr.RemoteProgressInstalling=Remplacement des fichiers du programme…
 fr.RemoteProgressStarting=Redémarrage du service et vérification des ports d’écoute…
-fr.RemoteProgressReady=La mise à jour est terminée. Le service UltraVNC a redémarré. Vous pouvez vous reconnecter comme d’habitude.
-fr.RemoteProgressFailed=La mise à jour a échoué. Consultez update.log dans le dossier update-backup-* le plus récent du répertoire d’installation UltraVNC.
+fr.RemoteProgressReady=Le service UltraVNC a redémarré. Reconnectez-vous avec la même adresse.
+fr.RemoteProgressFailed=Consultez update.log dans le dossier update-backup-* le plus récent du répertoire d’installation UltraVNC.
 fr.RemoteProgressTimedOut=La tâche en arrière-plan n’a encore signalé aucun résultat. Consultez le journal avant de réessayer.
+fr.RemoteResultReadyTitle=Mise à jour terminée
+fr.RemoteResultFailedTitle=Échec de la mise à jour
+fr.RemoteResultPendingTitle=Mise à jour en arrière-plan
+fr.RemoteResultBack=&Retour aux options d’installation
 it.RemoteDeployFailed=Impossibile preparare l’aggiornamento remoto.
 it.RemoteProgressTitle=Aggiornamento di UltraVNC
 it.RemoteProgressDetail=Riconnettiti dopo il riavvio del servizio per vedere il risultato.
@@ -196,9 +212,13 @@ it.RemoteProgressPreparing=Preparazione e verifica dei file di aggiornamento…
 it.RemoteProgressStopping=Arresto del servizio UltraVNC…
 it.RemoteProgressInstalling=Sostituzione dei file del programma…
 it.RemoteProgressStarting=Riavvio del servizio e verifica delle porte in ascolto…
-it.RemoteProgressReady=Aggiornamento completato. Il servizio UltraVNC è stato riavviato. Puoi riconnetterti come prima.
-it.RemoteProgressFailed=Aggiornamento non riuscito. Controlla update.log nella cartella update-backup-* più recente della directory di installazione di UltraVNC.
+it.RemoteProgressReady=Il servizio UltraVNC è stato riavviato. Riconnettiti usando lo stesso indirizzo.
+it.RemoteProgressFailed=Controlla update.log nella cartella update-backup-* più recente della directory di installazione di UltraVNC.
 it.RemoteProgressTimedOut=L’operazione in background non ha ancora restituito un risultato. Controlla il registro prima di riprovare.
+it.RemoteResultReadyTitle=Aggiornamento completato
+it.RemoteResultFailedTitle=Aggiornamento non riuscito
+it.RemoteResultPendingTitle=Aggiornamento in background
+it.RemoteResultBack=&Torna alle opzioni di installazione
 zhtw.StopExistingFailed=無法停止 UltraVNC 服務。請確認服務狀態後，再執行安裝。
 en.StopExistingFailed=The UltraVNC service could not be stopped. Check its status and run Setup again.
 zhtw.firewall=正在設定 Windows 防火牆…
@@ -491,6 +511,8 @@ var
   InstallModePage: TWizardPage;
   RemoteDeployRadio: TNewRadioButton;
   RemoteProgress: TOutputProgressWizardPage;
+  RemoteHeading, RemoteDetail, RemotePhase: TNewStaticText;
+  RemoteResultButton: TNewButton;
   RemoteJob: String;
   RemoteDeployFinished: Boolean;
 
@@ -503,11 +525,11 @@ begin
     WizardForm.NextButton.Caption := SetupMessage(msgButtonNext);
 end;
 
-function AddModeText(const Text: String; Left, Top, Width, FontSize: Integer;
-  Emphasized: Boolean): TNewStaticText;
+function AddWizardText(Page: TWizardPage; const Text: String;
+  Left, Top, Width, FontSize: Integer; Emphasized: Boolean): TNewStaticText;
 begin
-  Result := TNewStaticText.Create(InstallModePage);
-  Result.Parent := InstallModePage.Surface;
+  Result := TNewStaticText.Create(Page);
+  Result.Parent := Page.Surface;
   Result.AutoSize := False;
   Result.WordWrap := True;
   Result.ShowAccelChar := False;
@@ -537,6 +559,96 @@ begin
     '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
 end;
 
+procedure LayoutWizardHeader();
+var
+  Title, Description: TNewStaticText;
+begin
+  Title := WizardForm.PageNameLabel;
+  Description := WizardForm.PageDescriptionLabel;
+  Title.AutoSize := False;
+  Title.WordWrap := True;
+  Description.AutoSize := False;
+  Description.WordWrap := True;
+  Title.Left := Description.Left;
+  Title.Width := Description.Width;
+  Title.Font.Size := 12;
+  WizardForm.AdjustLabelHeight(Title);
+  Description.Top := Title.Top + Title.Height + ScaleY(4);
+  WizardForm.AdjustLabelHeight(Description);
+end;
+
+procedure CloseRemoteResult(Sender: TObject);
+begin
+  RemoteResultButton.Hide;
+  RemoteProgress.Hide;
+  if RemoteDeployFinished then WizardForm.Close;
+end;
+
+procedure LayoutRemoteProgress();
+begin
+  WizardForm.AdjustLabelHeight(RemoteHeading);
+  RemoteDetail.Top := RemoteHeading.Top + RemoteHeading.Height + ScaleY(8);
+  WizardForm.AdjustLabelHeight(RemoteDetail);
+  RemotePhase.Top := RemoteDetail.Top + RemoteDetail.Height + ScaleY(28);
+  WizardForm.AdjustLabelHeight(RemotePhase);
+  RemoteProgress.ProgressBar.Top := RemotePhase.Top + RemotePhase.Height + ScaleY(12);
+end;
+
+procedure UpdateRemotePhase(const MessageKey: String; Step: Integer);
+begin
+  RemotePhase.Caption := CustomMessage(MessageKey);
+  LayoutRemoteProgress();
+  RemoteProgress.SetProgress(Step, 5);
+end;
+
+procedure BuildRemoteProgress();
+var
+  ContentWidth: Integer;
+begin
+  RemoteProgress := CreateOutputProgressPage('UltraVNC', CustomMessage('SetupEdition'));
+  RemoteProgress.Msg1Label.Hide;
+  RemoteProgress.Msg2Label.Hide;
+  ContentWidth := RemoteProgress.SurfaceWidth;
+  if ContentWidth > ScaleX(520) then ContentWidth := ScaleX(520);
+  RemoteHeading := AddWizardText(RemoteProgress, CustomMessage('RemoteProgressTitle'), 0,
+    ScaleY(24), ContentWidth, 22, True);
+  RemoteDetail := AddWizardText(RemoteProgress, CustomMessage('RemoteProgressDetail'), 0,
+    ScaleY(24), ContentWidth, 11, False);
+  RemotePhase := AddWizardText(RemoteProgress, CustomMessage('RemoteProgressPreparing'), 0,
+    ScaleY(24), ContentWidth, 11, True);
+  RemoteProgress.ProgressBar.SetBounds(0, 0, ContentWidth, ScaleY(14));
+  LayoutRemoteProgress();
+
+  RemoteResultButton := TNewButton.Create(WizardForm);
+  RemoteResultButton.Parent := WizardForm;
+  RemoteResultButton.Visible := False;
+  RemoteResultButton.Default := True;
+  RemoteResultButton.Anchors := [akRight, akBottom];
+  RemoteResultButton.OnClick := @CloseRemoteResult;
+end;
+
+procedure ShowRemoteResult(const Heading, Detail: String; Succeeded: Boolean);
+var
+  ButtonWidth: Integer;
+begin
+  RemoteDeployFinished := Succeeded;
+  RemoteHeading.Caption := Heading;
+  RemoteDetail.Caption := Detail;
+  RemotePhase.Hide;
+  RemoteProgress.SetProgress(0, 0);
+  LayoutRemoteProgress();
+  if Succeeded then
+    RemoteResultButton.Caption := SetupMessage(msgButtonFinish)
+  else
+    RemoteResultButton.Caption := CustomMessage('RemoteResultBack');
+  ButtonWidth := WizardForm.CalculateButtonWidth([RemoteResultButton.Caption]);
+  RemoteResultButton.SetBounds(
+    WizardForm.CancelButton.Left + WizardForm.CancelButton.Width - ButtonWidth,
+    WizardForm.CancelButton.Top, ButtonWidth, WizardForm.CancelButton.Height);
+  RemoteResultButton.Show;
+  WizardForm.ActiveControl := RemoteResultButton;
+end;
+
 procedure InitializeWizard();
 var
   Artwork: TBitmapImage;
@@ -550,7 +662,6 @@ begin
   InstallModePage := CreateCustomPage(wpWelcome, 'UltraVNC', CustomMessage('SetupEdition'));
   if WizardSilent then Exit;
 
-  WizardForm.PageNameLabel.Font.Size := 12;
   Artwork := TBitmapImage.Create(InstallModePage);
   Artwork.Parent := InstallModePage.Surface;
   Artwork.Stretch := True;
@@ -564,12 +675,12 @@ begin
   TextLeft := ContentLeft + ScaleX(22);
   TextWidth := ContentWidth - ScaleX(22);
 
-  Heading := AddModeText(CustomMessage('InstallModeTitle'), ContentLeft, ScaleY(12),
+  Heading := AddWizardText(InstallModePage, CustomMessage('InstallModeTitle'), ContentLeft, ScaleY(12),
     ContentWidth, 21, True);
   OptionTop := Heading.Top + Heading.Height + ScaleY(18);
   StandardInstallRadio := AddModeOption(CustomMessage('StandardInstallTitle'),
     ContentLeft, OptionTop, ContentWidth);
-  Description := AddModeText(CustomMessage('StandardInstallDescription'), TextLeft,
+  Description := AddWizardText(InstallModePage, CustomMessage('StandardInstallDescription'), TextLeft,
     StandardInstallRadio.Top + StandardInstallRadio.Height + ScaleY(2), TextWidth, 10, False);
 
   Divider := TBevel.Create(InstallModePage);
@@ -579,9 +690,9 @@ begin
     ContentWidth, ScaleY(2));
   RemoteDeployRadio := AddModeOption(CustomMessage('RemoteDeployTitle'), ContentLeft,
     Divider.Top + ScaleY(16), ContentWidth);
-  Description := AddModeText(CustomMessage('RemoteDeployDescription'), TextLeft,
+  Description := AddWizardText(InstallModePage, CustomMessage('RemoteDeployDescription'), TextLeft,
     RemoteDeployRadio.Top + RemoteDeployRadio.Height + ScaleY(2), TextWidth, 10, False);
-  AddModeText(CustomMessage('RemoteDeployReconnect'), TextLeft,
+  AddWizardText(InstallModePage, CustomMessage('RemoteDeployReconnect'), TextLeft,
     Description.Top + Description.Height + ScaleY(8), TextWidth, 10, False);
   StandardInstallRadio.Checked := True;
   if (CompareText(ExpandConstant('{param:UPDATESOURCE|}'), 'github') = 0) and
@@ -589,7 +700,7 @@ begin
      (ServiceStartType <> 4) then
     RemoteDeployRadio.Checked := True;
 
-  RemoteProgress := CreateOutputProgressPage(CustomMessage('RemoteProgressTitle'), CustomMessage('RemoteProgressDetail'));
+  BuildRemoteProgress();
   SupportButton := TNewButton.Create(WizardForm);
   SupportButton.Parent := WizardForm;
   SupportButton.Caption := CustomMessage('SupportUltraVNC');
@@ -601,7 +712,9 @@ end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
-  if not WizardSilent and (CurPageID = InstallModePage.ID) then
+  if WizardSilent then Exit;
+  LayoutWizardHeader();
+  if CurPageID = InstallModePage.ID then
     UpdateInstallModeButton(InstallModePage);
 end;
 
@@ -622,20 +735,11 @@ begin
   begin
     Phase := Copy(Line, 12, Length(Line));
     if Phase = 'STOPPING' then
-    begin
-      RemoteProgress.SetText(CustomMessage('RemoteProgressStopping'), '');
-      RemoteProgress.SetProgress(2, 5);
-    end
+      UpdateRemotePhase('RemoteProgressStopping', 2)
     else if Phase = 'INSTALLING' then
-    begin
-      RemoteProgress.SetText(CustomMessage('RemoteProgressInstalling'), '');
-      RemoteProgress.SetProgress(3, 5);
-    end
+      UpdateRemotePhase('RemoteProgressInstalling', 3)
     else if Phase = 'STARTING' then
-    begin
-      RemoteProgress.SetText(CustomMessage('RemoteProgressStarting'), '');
-      RemoteProgress.SetProgress(4, 5);
-    end
+      UpdateRemotePhase('RemoteProgressStarting', 4)
     else if Phase = 'READY' then
       RemoteProgress.SetProgress(5, 5);
   end;
@@ -672,6 +776,7 @@ end;
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
   ExitCode: Integer;
+  ShowingResult: Boolean;
 begin
   Result := True;
   if WizardSilent or (CurPageID <> InstallModePage.ID) then Exit;
@@ -680,8 +785,11 @@ begin
   Result := False;
   if MsgBox(CustomMessage('RemoteDeployConfirm'), mbConfirmation, MB_YESNO) <> IDYES then Exit;
 
-  RemoteProgress.SetText(CustomMessage('RemoteProgressPreparing'), '');
-  RemoteProgress.SetProgress(1, 5);
+  RemoteHeading.Caption := CustomMessage('RemoteProgressTitle');
+  RemoteDetail.Caption := CustomMessage('RemoteProgressDetail');
+  RemotePhase.Show;
+  UpdateRemotePhase('RemoteProgressPreparing', 1);
+  ShowingResult := False;
   RemoteProgress.Show;
   try
     try
@@ -691,29 +799,30 @@ begin
       if not RunRemoteDeploy('', ExitCode) or (ExitCode <> 0) or (not ValidRemoteJob(RemoteJob)) then
       begin
         Log('Could not start the background update. Error code ' + IntToStr(ExitCode));
-        MsgBox(FmtMessage(CustomMessage('RemoteDeployPreflightFailed'), [IntToStr(ExitCode)]), mbError, MB_OK);
+        ShowRemoteResult(CustomMessage('RemoteResultFailedTitle'),
+          FmtMessage(CustomMessage('RemoteDeployPreflightFailed'), [IntToStr(ExitCode)]), False);
+        ShowingResult := True;
         Exit;
       end;
-
       if not RunRemoteDeploy(' -Observe ' + RemoteJob, ExitCode) then ExitCode := 3;
-    except
-      MsgBox(CustomMessage('RemoteDeployFailed') + #13#10 + GetExceptionMessage, mbError, MB_OK);
-      Exit;
-    end;
-  finally
-    RemoteProgress.Hide;
-  end;
 
-  case ExitCode of
-    0:
-      begin
-        RemoteDeployFinished := True;
-        MsgBox(CustomMessage('RemoteProgressReady'), mbInformation, MB_OK);
-        WizardForm.Close;
+      case ExitCode of
+        0: ShowRemoteResult(CustomMessage('RemoteResultReadyTitle'),
+             CustomMessage('RemoteProgressReady'), True);
+        2: ShowRemoteResult(CustomMessage('RemoteResultFailedTitle'),
+             CustomMessage('RemoteProgressFailed'), False);
+      else
+        ShowRemoteResult(CustomMessage('RemoteResultPendingTitle'),
+          CustomMessage('RemoteProgressTimedOut'), False);
       end;
-    2: MsgBox(CustomMessage('RemoteProgressFailed'), mbError, MB_OK);
-  else
-    MsgBox(CustomMessage('RemoteProgressTimedOut'), mbInformation, MB_OK);
+    except
+      Log(GetExceptionMessage);
+      ShowRemoteResult(CustomMessage('RemoteResultFailedTitle'),
+        CustomMessage('RemoteDeployFailed'), False);
+    end;
+    ShowingResult := True;
+  finally
+    if not ShowingResult then RemoteProgress.Hide;
   end;
 end;
 
