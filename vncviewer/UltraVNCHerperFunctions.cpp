@@ -10,6 +10,7 @@
 
 
 #include "UltraVNCHelperFunctions.h"
+#include "../common/versionServerViewer.inc"
 #pragma comment(lib, "Comctl32.lib")
 #pragma comment(lib, "Version.lib")
 
@@ -99,7 +100,8 @@ char * GetVersionFromResource(char *version)
                             DWORD dwSecondRight = HIWORD(dwFileVersionLS);
                             DWORD dwRightMost = LOWORD(dwFileVersionLS);
 
-                            sprintf(version, " %d.%d.%d.%d", dwLeftMost, dwSecondLeft, dwSecondRight, dwRightMost);
+                            sprintf(version, " %d.%d.%d.%d" APS_VIEWER_VERSION_SUFFIX,
+                                dwLeftMost, dwSecondLeft, dwSecondRight, dwRightMost);
                         }
                     }
 
@@ -108,6 +110,5 @@ char * GetVersionFromResource(char *version)
             }
         }
     }
-    //strcat(version, (char* )"-dev");
     return version;
 }
