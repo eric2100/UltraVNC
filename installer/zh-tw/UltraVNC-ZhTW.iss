@@ -102,10 +102,10 @@ zhtw.RemoteDeployHelp=勾選後會更新被控端既有的 UltraVNC 服務，沿
 en.RemoteDeployHelp=Select this option to update the installed UltraVNC service and retain its settings. Leave it unchecked to continue with normal setup.
 zhtw.RemoteDeployConfirm=更新會暫時中斷 VNC 連線。被控端會繼續更新並重新啟動服務。確定開始更新？
 en.RemoteDeployConfirm=The VNC connection will briefly drop. Setup will continue on this computer and restart the service. Start the update?
-zhtw.RemoteDeployPreflightFailed=更新前檢查失敗。請確認已安裝 UltraVNC 1.8.4.6 或更早版本，且 uvnc_service 已啟用。
-en.RemoteDeployPreflightFailed=Preflight failed. Verify that UltraVNC 1.8.4.6 or earlier is installed and uvnc_service is enabled.
-zhtw.RemoteDeployFailed=遠端更新失敗。請查看 UltraVNC 安裝目錄中 update-backup 資料夾的 update.log。
-en.RemoteDeployFailed=Remote update failed. Check update.log in the update-backup folder under the UltraVNC installation directory.
+zhtw.RemoteDeployPreflightFailed=無法排定背景更新。請確認已安裝 UltraVNC 1.8.4.6 或更早版本，且 UltraVNC 服務與 Windows 工作排程器已啟用。錯誤碼 %1。
+en.RemoteDeployPreflightFailed=Could not start the background update. Verify that UltraVNC 1.8.4.6 or earlier is installed and that the UltraVNC and Task Scheduler services are enabled. Error code %1.
+zhtw.RemoteDeployFailed=無法準備遠端更新。
+en.RemoteDeployFailed=Could not prepare the remote update.
 zhtw.StopExistingFailed=無法停止 UltraVNC 服務。請確認服務狀態後，再執行安裝。
 en.StopExistingFailed=The UltraVNC service could not be stopped. Check its status and run Setup again.
 zhtw.firewall=正在設定 Windows 防火牆…
@@ -412,7 +412,7 @@ begin
   Result := WizardSilent and (PageID = RemoteDeployPage.ID);
 end;
 
-function RunRemoteDeploy(CheckOnly: Boolean; var ExitCode: Integer): Boolean;
+function QueueRemoteDeploy(var ExitCode: Integer): Boolean;
 var
   Arguments: String;
   PowerShell: String;
@@ -420,9 +420,8 @@ begin
   PowerShell := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
   Arguments := '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' +
     ExpandConstant('{tmp}\Remote-Update.ps1') + '"';
-  if CheckOnly then Arguments := Arguments + ' -CheckOnly';
-  Result := Exec(PowerShell, Arguments, ExpandConstant('{tmp}'),
-    SW_HIDE, ewWaitUntilTerminated, ExitCode);
+  Result := ExecAndLogOutput(PowerShell, Arguments, ExpandConstant('{tmp}'),
+    SW_SHOWNORMAL, ewWaitUntilTerminated, ExitCode, nil);
 end;
 
 procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
@@ -448,9 +447,10 @@ begin
     try
       ExtractTemporaryFiles('{tmp}\remote-assets\*');
       ExtractTemporaryFile('Remote-Update.ps1');
-      if not RunRemoteDeploy(True, ExitCode) or (ExitCode <> 0) then
+      if not QueueRemoteDeploy(ExitCode) or (ExitCode <> 0) then
       begin
-        MsgBox(CustomMessage('RemoteDeployPreflightFailed'), mbError, MB_OK);
+        Log('Could not start the background update. Error code ' + IntToStr(ExitCode));
+        MsgBox(FmtMessage(CustomMessage('RemoteDeployPreflightFailed'), [IntToStr(ExitCode)]), mbError, MB_OK);
         Exit;
       end;
     except
@@ -458,16 +458,7 @@ begin
       Exit;
     end;
 
-    // The VNC session may disconnect from this point on.
-    // The updater handles service recovery and logs its result.
-    try
-      if RunRemoteDeploy(False, ExitCode) then
-        Log('Remote deployment completed with updater exit code ' + IntToStr(ExitCode))
-      else
-        Log('Remote deployment could not launch the updater. Windows error ' + IntToStr(ExitCode));
-    except
-      Log('Remote deployment failed: ' + GetExceptionMessage);
-    end;
+    Log('Background update started. It will continue after Setup closes.');
     RemoteDeployFinished := True;
   finally
     WizardForm.NextButton.Enabled := True;
