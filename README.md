@@ -7,7 +7,7 @@
 - Viewer 與 Server、連線及憑證警告、伺服器設定、權杖管理員及遠端工作階段選擇的繁中介面。
 - 繁中 WebViewer、中繼器管理頁面及命令列工具。
 - SecureVNCPlugin 設定視窗由 Server 套用翻譯，建置時沿用官方簽章外掛。
-- 單一 x64 Inno Setup 提供一般安裝與遠端更新。在被控端勾選「遠端更新部署」後，Windows 工作排程器會在背景完成更新。VNC 連線會在服務重啟時暫時中斷，之後可用原設定重新連線。更新失敗時會嘗試還原舊檔並重新啟動服務。更新結果記錄在安裝目錄的 `update-backup-*` 資料夾內的 `update.log`。如果還沒建立備份目錄便失敗，請查看 `%ProgramData%\UltraVNC-RemoteUpdate-*` 內的同名記錄。
+- 單一 x64 Inno Setup 提供一般安裝與遠端更新，介面依 Windows 設定切換淺色與深色。在被控端選擇「遠端更新部署」後，Windows 工作排程器會在背景完成更新。VNC 連線會在服務重啟時暫時中斷，之後可用原設定重新連線。更新失敗時會嘗試還原舊檔並重新啟動服務。更新結果記錄在安裝目錄的 `update-backup-*` 資料夾內的 `update.log`。如果還沒建立備份目錄便失敗，請查看 `%ProgramData%\UltraVNC-RemoteUpdate-*` 內的同名記錄。
 - 遠端相容性仍在測試，包含曾出現通過密碼驗證後逾時的情況。
 
 ## 在 Windows 建置 x64 安裝程式

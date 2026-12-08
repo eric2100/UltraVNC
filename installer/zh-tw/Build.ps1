@@ -85,13 +85,12 @@ $donor = Join-Path $stageRoot 'official'
 $stage = Join-Path $stageRoot 'setup'
 $app = Join-Path $stage '64\xp'
 foreach ($dir in @($donor, $app, (Join-Path $stage 'text'), (Join-Path $stage 'icon'),
-        (Join-Path $stage 'bmp'), (Join-Path $stage 'download'), (Join-Path $stage 'payload\languages'))) {
+        (Join-Path $stage 'art'), (Join-Path $stage 'download'), (Join-Path $stage 'payload\languages'))) {
     New-Item -ItemType Directory -Path $dir -Force | Out-Null
 }
 Invoke-BuildTool $InnoUnpacker @('-x', '-m', '-b', '-q', "-d$donor", $OfficialSetup)
 $stockApp = Join-Path $donor '{app}'
 $stockTmp = Join-Path $donor '{tmp}'
-$embedded = Join-Path $donor 'embedded'
 Get-ChildItem -LiteralPath $stockApp | Copy-Item -Destination $app -Recurse
 
 $installerInputs = [ordered]@{
@@ -101,11 +100,9 @@ $installerInputs = [ordered]@{
     (Join-Path $stockApp 'Licence.txt') = 'text\Licence.txt'
     (Join-Path $stockApp 'Info.txt') = 'text\Info.txt'
     (Join-Path $stockTmp 'UltraVNC.ico') = 'icon\UltraVNC.ico'
-    (Join-Path $stockTmp 'isdonate.bmp') = 'bmp\isdonate.bmp'
-    (Join-Path $stockTmp 'WizModernSmallImage-IS.bmp') = 'bmp\WizModernSmallImage-IS.bmp'
     (Join-Path $stockTmp 'isxdl.dll') = 'download\isxdl.dll'
-    (Join-Path $embedded 'WizardImage0.bmp') = 'bmp\UltraVNC-splash.bmp'
-    (Join-Path $embedded 'WizardSmallImage0.bmp') = 'bmp\UltraVNC-logo.bmp'
+    (Join-Path $PSScriptRoot 'art\remote-desktops.png') = 'art\remote-desktops.png'
+    (Join-Path $PSScriptRoot 'art\setup-symbol.png') = 'art\setup-symbol.png'
     (Join-Path $PSScriptRoot 'UltraVNC-ZhTW.iss') = 'UltraVNC-ZhTW.iss'
     (Join-Path $PSScriptRoot 'ChineseTraditional.isl') = 'ChineseTraditional.isl'
     (Join-Path $PSScriptRoot 'Remote-Update.ps1') = 'Remote-Update.ps1'

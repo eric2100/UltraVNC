@@ -30,7 +30,6 @@ AppUpdatesURL={#MyAppUpdatesURL}
 DefaultDirName={pf}\{#MyAppPublisher}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 
-WindowVisible=false
 DisableStartupPrompt=true
 DisableReadyPage=false
 ChangesAssociations=true
@@ -46,18 +45,24 @@ ShowLanguageDialog=yes
 LanguageDetectionMethod=none
 UsePreviousLanguage=no
 AllowUNCPath=false
-WindowShowCaption=false
-WindowStartMaximized=false
-WindowResizable=false
 Compression=lzma/Ultra
 AlwaysRestart=false
 CloseApplications=yes
 VersionInfoDescription=UltraVNC 1.8.4.6-dev 非官方・流浪翰繁中加強版
-WizardImageBackColor=clWhite
-WizardImageStretch=false
+WizardStyle=modern dynamic windows11 hidebevels
+WizardSizePercent=140,128
+WizardResizable=no
+WizardBackColor=#F7FAFA
+WizardBackColorDynamicDark=#161F23
+WizardImageBackColor=#071B23
+WizardImageBackColorDynamicDark=#071B23
 SetupIconFile=icon\UltraVNC.ico
-WizardImageFile=bmp\UltraVNC-splash.bmp
-WizardSmallImageFile=bmp\UltraVNC-logo.bmp
+WizardImageFile=art\remote-desktops.png
+WizardImageFileDynamicDark=art\remote-desktops.png
+WizardSmallImageFile=art\setup-symbol.png
+WizardSmallImageFileDynamicDark=art\setup-symbol.png
+WizardSmallImageBackColor=#F7FAFA
+WizardSmallImageBackColorDynamicDark=#161F23
 InfoAfterFile=text\Info.txt
 InfoBeforeFile=text\Changes.txt
 LicenseFile=text\Licence.txt
@@ -94,18 +99,61 @@ zhtw.ListenShortcut=UltraVNC 檢視器（監聽模式）
 en.ListenShortcut=UltraVNC Viewer (Listen Mode)
 zhtw.ListenEncryptShortcut=UltraVNC 檢視器（加密監聽模式）
 en.ListenEncryptShortcut=UltraVNC Viewer (Listen Mode Encrypt)
-zhtw.RemoteDeployTitle=遠端更新部署
-en.RemoteDeployTitle=Remote update deployment
-zhtw.RemoteDeploySubtitle=選擇安裝方式
-en.RemoteDeploySubtitle=Choose how to install
-zhtw.RemoteDeployHelp=勾選後會更新被控端既有的 UltraVNC 服務，沿用目前設定。未勾選時繼續一般安裝。
-en.RemoteDeployHelp=Select this option to update the installed UltraVNC service and retain its settings. Leave it unchecked to continue with normal setup.
+zhtw.SetupEdition=非官方・流浪翰繁中加強版　1.8.4.6-dev x64
+en.SetupEdition=Unofficial Traditional Chinese Edition by 流浪翰  •  1.8.4.6-dev x64
+de.SetupEdition=Inoffizielle chinesische Ausgabe von 流浪翰  •  1.8.4.6-dev x64
+fr.SetupEdition=Édition chinoise non officielle de 流浪翰  •  1.8.4.6-dev x64
+it.SetupEdition=Edizione cinese non ufficiale di 流浪翰  •  1.8.4.6-dev x64
+zhtw.InstallModeTitle=選擇安裝方式
+en.InstallModeTitle=Choose how to install
+de.InstallModeTitle=Installationsart wählen
+fr.InstallModeTitle=Choisir le mode d’installation
+it.InstallModeTitle=Scegli la modalità di installazione
+zhtw.StandardInstallTitle=一般安裝 (&G)
+en.StandardInstallTitle=&Standard installation
+de.StandardInstallTitle=&Standardinstallation
+fr.StandardInstallTitle=Installation &standard
+it.StandardInstallTitle=Installazione &standard
+zhtw.StandardInstallDescription=安裝或更新本機的 UltraVNC，可選擇伺服器、檢視器或中繼器。
+en.StandardInstallDescription=Install or update UltraVNC on this PC. Choose the server, viewer, or repeater.
+de.StandardInstallDescription=UltraVNC auf diesem PC installieren oder aktualisieren. Wählen Sie Server, Viewer oder Repeater.
+fr.StandardInstallDescription=Installer ou mettre à jour UltraVNC sur ce PC. Choisissez le serveur, la visionneuse ou le relais.
+it.StandardInstallDescription=Installa o aggiorna UltraVNC su questo PC. Scegli il server, il visualizzatore o il ripetitore.
+zhtw.RemoteDeployTitle=遠端更新部署 (&R)
+en.RemoteDeployTitle=&Remote update
+de.RemoteDeployTitle=&Remote-Update
+fr.RemoteDeployTitle=Mise à jour à &distance
+it.RemoteDeployTitle=Aggiornamento &remoto
+zhtw.RemoteDeployDescription=在被控端更新既有的 UltraVNC 服務並保留設定。
+en.RemoteDeployDescription=Update the existing UltraVNC service on this PC and keep its settings.
+de.RemoteDeployDescription=Den vorhandenen UltraVNC-Dienst auf diesem PC aktualisieren und seine Einstellungen behalten.
+fr.RemoteDeployDescription=Mettre à jour le service UltraVNC installé sur ce PC et conserver ses réglages.
+it.RemoteDeployDescription=Aggiorna il servizio UltraVNC esistente su questo PC e mantieni le impostazioni.
+zhtw.RemoteDeployReconnect=更新期間 VNC 會短暫斷線，服務重啟後即可重新連線。
+en.RemoteDeployReconnect=VNC will briefly disconnect. Reconnect once the service restarts.
+de.RemoteDeployReconnect=Die VNC-Verbindung wird kurz getrennt. Stellen Sie sie nach dem Neustart des Dienstes wieder her.
+fr.RemoteDeployReconnect=La connexion VNC sera brièvement interrompue. Reconnectez-vous après le redémarrage du service.
+it.RemoteDeployReconnect=La connessione VNC si interromperà per breve tempo. Riconnettiti dopo il riavvio del servizio.
+zhtw.RemoteDeployStart=開始更新 (&U)
+en.RemoteDeployStart=Start &update
+de.RemoteDeployStart=&Update starten
+fr.RemoteDeployStart=&Démarrer la mise à jour
+it.RemoteDeployStart=&Avvia aggiornamento
 zhtw.RemoteDeployConfirm=更新會暫時中斷 VNC 連線。被控端會繼續更新並重新啟動服務。確定開始更新？
 en.RemoteDeployConfirm=The VNC connection will briefly drop. Setup will continue on this computer and restart the service. Start the update?
 zhtw.RemoteDeployPreflightFailed=無法排定背景更新。請確認已安裝 UltraVNC 1.8.4.6 或更早版本，且 UltraVNC 服務與 Windows 工作排程器已啟用。錯誤碼 %1。
 en.RemoteDeployPreflightFailed=Could not start the background update. Verify that UltraVNC 1.8.4.6 or earlier is installed and that the UltraVNC and Task Scheduler services are enabled. Error code %1.
 zhtw.RemoteDeployFailed=無法準備遠端更新。
 en.RemoteDeployFailed=Could not prepare the remote update.
+de.RemoteDeployConfirm=Die VNC-Verbindung wird kurz getrennt. Das Update läuft auf diesem PC weiter und startet den Dienst neu. Update starten?
+fr.RemoteDeployConfirm=La connexion VNC sera brièvement interrompue. La mise à jour continuera sur ce PC et redémarrera le service. Démarrer la mise à jour ?
+it.RemoteDeployConfirm=La connessione VNC si interromperà per breve tempo. L’aggiornamento continuerà su questo PC e riavvierà il servizio. Avviare l’aggiornamento?
+de.RemoteDeployPreflightFailed=Das Hintergrund-Update konnte nicht gestartet werden. Prüfen Sie UltraVNC 1.8.4.6 oder älter, den UltraVNC-Dienst und die Windows-Aufgabenplanung. Fehlercode %1.
+fr.RemoteDeployPreflightFailed=Impossible de lancer la mise à jour en arrière-plan. Vérifiez qu’UltraVNC 1.8.4.6 ou antérieur est installé et que le service UltraVNC et le Planificateur de tâches sont activés. Code %1.
+it.RemoteDeployPreflightFailed=Impossibile avviare l’aggiornamento in background. Verifica che UltraVNC 1.8.4.6 o precedente sia installato e che il servizio UltraVNC e l’Utilità di pianificazione siano attivi. Codice %1.
+de.RemoteDeployFailed=Das Remote-Update konnte nicht vorbereitet werden.
+fr.RemoteDeployFailed=Impossible de préparer la mise à jour à distance.
+it.RemoteDeployFailed=Impossibile preparare l’aggiornamento remoto.
 zhtw.StopExistingFailed=無法停止 UltraVNC 服務。請確認服務狀態後，再執行安裝。
 en.StopExistingFailed=The UltraVNC service could not be stopped. Check its status and run Setup again.
 zhtw.firewall=正在設定 Windows 防火牆…
@@ -126,7 +174,7 @@ zhtw.Stopping=正在停止 %1 服務…
 zhtw.Removing=正在移除 %1 服務…
 zhtw.Registering=正在註冊 %1 服務…
 zhtw.Passwd=正在檢查初始密碼…
-zhtw.IsDonateAndMailDonateHint=支持 UltraVNC
+zhtw.SupportUltraVNC=支持 UltraVNC
 zhtw.AddingTrustedPublisher=正在加入受信任的發行者…
 zhtw.InstallingVirtualDriver=正在安裝虛擬顯示器驅動程式…
 zhtw.UninstallingVirtualDriver=正在解除安裝虛擬顯示器驅動程式…
@@ -153,7 +201,7 @@ en.Stopping=Stopping %1 service...
 en.Removing=Removing %1 service...
 en.Registering=Registering %1 service...
 en.Passwd=Check set initial password...
-en.IsDonateAndMailDonateHint=Support UltraVNC - Thank you!
+en.SupportUltraVNC=Support UltraVNC
 en.AddingTrustedPublisher=Adding trusted publisher...
 en.InstallingVirtualDriver=Installing virtual driver...
 en.UninstallingVirtualDriver=Uninstalling virtual driver...
@@ -179,7 +227,7 @@ de.Stopping=%1 Dienst stoppen...
 de.Removing=%1 Dienst entfernen...
 de.Registering=%1 Dienst registrieren...
 de.Passwd=Check set initial password...
-;de.IsDonateAndMailDonateHint=
+de.SupportUltraVNC=UltraVNC unterstützen
 ;de.AddingTrustedPublisher=
 ;de.InstallingVirtualDriver=
 ;de.UninstallingVirtualDriver=
@@ -205,7 +253,7 @@ fr.Stopping=Arrêt du service %1...
 fr.Removing=Suppression du service %1...
 fr.Registering=Enregistrement du service %1...
 fr.Passwd=Vérification du mot de passe initial...
-;fr.IsDonateAndMailDonateHint=
+fr.SupportUltraVNC=Soutenir UltraVNC
 ;fr.AddingTrustedPublisher=
 ;fr.InstallingVirtualDriver=
 ;fr.UninstallingVirtualDriver=
@@ -231,7 +279,7 @@ it.Stopping=Stop servizio '%1'...
 it.Removing=Rimozione servizio '%1'...
 it.Registering=Registrazione servizio '%1'...
 it.Passwd=Controllo password iniziale impostata...
-it.IsDonateAndMailDonateHint=Supporta UltraVNC - Grazie!
+it.SupportUltraVNC=Sostieni UltraVNC
 it.AddingTrustedPublisher=Aggiunta di un editore attendibile...
 it.InstallingVirtualDriver=Installazione driver virtuale...
 it.UninstallingVirtualDriver=Disinstallazione driver virtuale...
@@ -268,14 +316,13 @@ Name: "installDriver"; Description: "{cm:AddVirtualMonitorDriverWin10}";Componen
 Source: "Remote-Update.ps1"; Flags: dontcopy
 Source: "payload.json"; DestDir: "{tmp}\remote-assets"; Flags: dontcopy
 Source: "payload\*"; DestDir: "{tmp}\remote-assets\payload"; Flags: dontcopy recursesubdirs
-Source: "bmp\isdonate.bmp"; Flags: dontcopy
+Source: "art\remote-desktops.png"; Flags: dontcopy
 ; component independent files
 Source: "download\isxdl.dll"; Flags: dontcopy
 ; Add the ISSkin DLL used for skinning Inno Setup installations.
 ; Add the Visual Style resource contains resources used for skinning,
 ; you can also use Microsoft Visual Styles (*.msstyles) resources.
 Source: "icon\UltraVNC.ico"; Flags: dontcopy
-Source: "bmp\WizModernSmallImage-IS.bmp"; Flags: dontcopy
 
 
 Source: "text\Changes.txt"; DestDir: "{app}"
@@ -395,21 +442,118 @@ Filename: "{userappdata}\UltraVNC\options.vnc"; Section: "options"; Key: "Langua
 [Code]
 
 var
-  RemoteDeployPage: TInputOptionWizardPage;
+  InstallModePage: TWizardPage;
+  RemoteDeployRadio: TNewRadioButton;
   RemoteDeployFinished: Boolean;
 
-procedure InitializeWizard();
+procedure UpdateInstallModeButton(Sender: TObject);
 begin
-  RemoteDeployPage := CreateInputOptionPage(wpWelcome,
-    CustomMessage('RemoteDeployTitle'), CustomMessage('RemoteDeploySubtitle'),
-    CustomMessage('RemoteDeployHelp'), False, False);
-  RemoteDeployPage.Add(CustomMessage('RemoteDeployTitle'));
-  RemoteDeployPage.Values[0] := False;
+  if WizardForm.CurPageID <> InstallModePage.ID then Exit;
+  if RemoteDeployRadio.Checked then
+    WizardForm.NextButton.Caption := CustomMessage('RemoteDeployStart')
+  else
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonNext);
+end;
+
+function AddModeText(const Text: String; Left, Top, Width, FontSize: Integer;
+  Emphasized: Boolean): TNewStaticText;
+begin
+  Result := TNewStaticText.Create(InstallModePage);
+  Result.Parent := InstallModePage.Surface;
+  Result.AutoSize := False;
+  Result.WordWrap := True;
+  Result.ShowAccelChar := False;
+  Result.Caption := Text;
+  Result.SetBounds(Left, Top, Width, ScaleY(24));
+  Result.Font.Size := FontSize;
+  if Emphasized then Result.Font.Style := [fsBold];
+  WizardForm.AdjustLabelHeight(Result);
+end;
+
+function AddModeOption(const Caption: String; Left, Top, Width: Integer): TNewRadioButton;
+begin
+  Result := TNewRadioButton.Create(InstallModePage);
+  Result.Parent := InstallModePage.Surface;
+  Result.SetBounds(Left, Top, Width, ScaleY(28));
+  Result.Caption := Caption;
+  Result.Font.Size := 12;
+  Result.Font.Style := [fsBold];
+  Result.OnClick := @UpdateInstallModeButton;
+end;
+
+procedure SupportButtonClick(Sender: TObject);
+var
+  ErrorCode: Integer;
+begin
+  ShellExecAsOriginalUser('open', 'https://www.paypal.com/donate/?hosted_button_id=33JBVEGHJNRUC',
+    '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
+end;
+
+procedure InitializeWizard();
+var
+  Artwork: TBitmapImage;
+  StandardInstallRadio: TNewRadioButton;
+  Heading, Description: TNewStaticText;
+  Divider: TBevel;
+  SupportButton: TNewButton;
+  ContentLeft, ContentWidth, TextLeft, TextWidth, OptionTop: Integer;
+begin
+  InstallModePage := CreateCustomPage(wpWelcome, 'UltraVNC', CustomMessage('SetupEdition'));
+  if WizardSilent then Exit;
+
+  WizardForm.PageNameLabel.Font.Size := 12;
+  Artwork := TBitmapImage.Create(InstallModePage);
+  Artwork.Parent := InstallModePage.Surface;
+  Artwork.Stretch := True;
+  Artwork.Height := InstallModePage.SurfaceHeight;
+  Artwork.Width := Artwork.Height * 16 div 25;
+  ExtractTemporaryFile('remote-desktops.png');
+  Artwork.PngImage.LoadFromFile(ExpandConstant('{tmp}\remote-desktops.png'));
+
+  ContentLeft := Artwork.Width + ScaleX(28);
+  ContentWidth := InstallModePage.SurfaceWidth - ContentLeft - ScaleX(12);
+  TextLeft := ContentLeft + ScaleX(22);
+  TextWidth := ContentWidth - ScaleX(22);
+
+  Heading := AddModeText(CustomMessage('InstallModeTitle'), ContentLeft, ScaleY(12),
+    ContentWidth, 21, True);
+  OptionTop := Heading.Top + Heading.Height + ScaleY(18);
+  StandardInstallRadio := AddModeOption(CustomMessage('StandardInstallTitle'),
+    ContentLeft, OptionTop, ContentWidth);
+  Description := AddModeText(CustomMessage('StandardInstallDescription'), TextLeft,
+    StandardInstallRadio.Top + StandardInstallRadio.Height + ScaleY(2), TextWidth, 10, False);
+
+  Divider := TBevel.Create(InstallModePage);
+  Divider.Parent := InstallModePage.Surface;
+  Divider.Shape := bsTopLine;
+  Divider.SetBounds(ContentLeft, Description.Top + Description.Height + ScaleY(16),
+    ContentWidth, ScaleY(2));
+  RemoteDeployRadio := AddModeOption(CustomMessage('RemoteDeployTitle'), ContentLeft,
+    Divider.Top + ScaleY(16), ContentWidth);
+  Description := AddModeText(CustomMessage('RemoteDeployDescription'), TextLeft,
+    RemoteDeployRadio.Top + RemoteDeployRadio.Height + ScaleY(2), TextWidth, 10, False);
+  AddModeText(CustomMessage('RemoteDeployReconnect'), TextLeft,
+    Description.Top + Description.Height + ScaleY(8), TextWidth, 10, False);
+  StandardInstallRadio.Checked := True;
+
+  SupportButton := TNewButton.Create(WizardForm);
+  SupportButton.Parent := WizardForm;
+  SupportButton.Caption := CustomMessage('SupportUltraVNC');
+  SupportButton.OnClick := @SupportButtonClick;
+  SupportButton.SetBounds(ScaleX(16), WizardForm.CancelButton.Top,
+    WizardForm.CalculateButtonWidth([SupportButton.Caption]), WizardForm.CancelButton.Height);
+  SupportButton.Anchors := [akLeft, akBottom];
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if not WizardSilent and (CurPageID = InstallModePage.ID) then
+    UpdateInstallModeButton(InstallModePage);
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
-  Result := WizardSilent and (PageID = RemoteDeployPage.ID);
+  Result := WizardSilent and (PageID = InstallModePage.ID);
 end;
 
 function QueueRemoteDeploy(var ExitCode: Integer): Boolean;
@@ -434,8 +578,8 @@ var
   ExitCode: Integer;
 begin
   Result := True;
-  if WizardSilent or (CurPageID <> RemoteDeployPage.ID) or
-     (not RemoteDeployPage.Values[0]) then Exit;
+  if WizardSilent or (CurPageID <> InstallModePage.ID) then Exit;
+  if not RemoteDeployRadio.Checked then Exit;
 
   Result := False;
   if MsgBox(CustomMessage('RemoteDeployConfirm'), mbConfirmation, MB_YESNO) <> IDYES then Exit;
@@ -472,16 +616,6 @@ var
 SelectedTasks: String;
 Fullpassword: STring;
 
-// Importing LoadSkin API from ISSkin.DLL
-//procedure LoadSkin(lpszPath: String; lpszIniFileName: String);
-//external 'LoadSkin@files:isskin.dll stdcall';
-// Importing UnloadSkin API from ISSkin.DLL
-//procedure UnloadSkin();
-//external 'UnloadSkin@files:isskin.dll stdcall';
-// Importing ShowWindow Windows API from User32.DLL
-function ShowWindow(hWnd: Integer; uType: Integer): Integer;
-external 'ShowWindow@user32.dll stdcall';
-
 function IsTaskChecked(Taskname: String): Boolean;
 begin
   Log('SelectedTasks='+SelectedTasks);
@@ -503,55 +637,6 @@ end;
 function ExistingViewerOptions: Boolean;
 begin
   Result := FileExists(ExpandConstant('{app}\options.vnc'));
-end;
-
-function InitializeSetup(): Boolean;
-begin
-   //ExtractTemporaryFile('Vista.cjstyles');
-   //LoadSkin(ExpandConstant('{tmp}\Vista.cjstyles'), '');
-   Result := True;
-end;
-
-procedure DeinitializeSetup();
-begin
-   // Hide Window before unloading skin so user does not get
-   // a glimpse of an unskinned window before it is closed.
-   ShowWindow(StrToInt(ExpandConstant('{wizardhwnd}')), 0);
-   //UnloadSkin();
-end;
-
-procedure DonateImageOnClick(Sender: TObject);
-var
-  ErrorCode: Integer;
-begin
-  ShellExecAsOriginalUser('open', 'https://www.paypal.com/donate/?hosted_button_id=33JBVEGHJNRUC', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
-end;
-
-<event('InitializeWizard')>
-procedure IsDonateAndMailInitializeWizard;
-var
-  ImageFileName: String;
-  DonateImage, MailImage: TBitmapImage;
-  BevelTop: Integer;
-begin
-  if WizardSilent then
-    Exit;
-
-  ImageFileName := ExpandConstant('{tmp}\isdonate.bmp');
-  ExtractTemporaryFile(ExtractFileName(ImageFileName));
-
-  DonateImage := TBitmapImage.Create(WizardForm);
-  DonateImage.AutoSize := True;
-  DonateImage.Bitmap.LoadFromFile(ImageFileName);
-  DonateImage.Hint := CustomMessage('IsDonateAndMailDonateHint');
-  DonateImage.ShowHint := True;
-  DonateImage.Anchors := [akLeft, akBottom];
-  BevelTop := WizardForm.Bevel.Top;
-  DonateImage.Top := BevelTop + (WizardForm.ClientHeight - BevelTop - DonateImage.Bitmap.Height) div 2;
-  DonateImage.Left := DonateImage.Top - BevelTop;
-  DonateImage.Cursor := crHand;
-  DonateImage.OnClick := @DonateImageOnClick;
-  DonateImage.Parent := WizardForm;
 end;
 
 function RunHidden(const FileName, Params: String): Boolean;
