@@ -766,6 +766,7 @@ BEGIN
             MENUITEM "Homepage",                    ID_VISITUSONLINE_HOMEPAGE
             MENUITEM "Forum",                       ID_VISITUSONLINE_FORUM
             MENUITEM "GitHub",                      ID_VISITUSONLINE_GITHUB
+            MENUITEM "Traditional Chinese fork (GitHub)", ID_FORK_PROJECT
             MENUITEM "Mastodon",                    ID_VISITUSONLINE_MASTODON
             MENUITEM "Bluesky",                     ID_VISITUSONLINE_BLUESKY
             MENUITEM "Facebook",                    ID_VISITUSONLINE_FACEBOOK
@@ -773,6 +774,8 @@ BEGIN
             MENUITEM "Reddit",                      ID_VISITUSONLINE_REDDIT
             MENUITEM "OpenHub",                     ID_VISITUSONLINE_OPENHUB
         END
+        MENUITEM "Check for fork updates...", ID_FORK_CHECK_UPDATE
+        MENUITEM "Automatic update settings...", ID_FORK_UPDATE_SETTINGS
         MENUITEM SEPARATOR
         MENUITEM "Add &New Client",             ID_OUTGOING_CONN
         MENUITEM "&Kill All Clients",           ID_KILLCLIENTS
@@ -1209,6 +1212,7 @@ BEGIN
     IDS_KILL_VIEWERS_QUESTION "Do you want to kill all connected Viewers?"
     IDS_TRAY_RESTART_SERVER "Restart UltraVNC Server"
     IDS_TRAY_SHUTDOWN_SERVER "Shutdown UltraVNC Server"
+    IDS_FORK_UPDATE_UNAVAILABLE "Cannot open the updater. Sign in to Windows and install the complete Traditional Chinese edition."
     IDS_RESTART_SERVER_QUESTION "Do you want to restart the UltraVNC Server?"
     IDS_CLOSE_SERVER_QUESTION "Do you want to close the UltraVNC Server?"
     IDS_REBOOT_SYSTEM_QUESTION "Do you want to reboot the System?"

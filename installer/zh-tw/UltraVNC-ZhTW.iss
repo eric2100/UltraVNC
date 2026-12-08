@@ -4,7 +4,7 @@
 #define MyAppCopyright     "Copyright © 2002-2026 UltraVNC Team Members. All Rights Reserved."
 #define MyAppPublisherURL  "https://uvnc.com/"
 #define MyAppSupportURL    "https://forum.uvnc.com/"
-#define MyAppUpdatesURL    "https://uvnc.com/"
+#define MyAppUpdatesURL    "https://github.com/eric2100/UltraVNC/releases"
 #define Major
 #define Minor
 #define Rev
@@ -145,6 +145,24 @@ zhtw.RemoteDeployPreflightFailed=無法排定背景更新。請確認已安裝 U
 en.RemoteDeployPreflightFailed=Could not start the background update. Verify that UltraVNC 1.8.4.6 or earlier is installed and that the UltraVNC and Task Scheduler services are enabled. Error code %1.
 zhtw.RemoteDeployFailed=無法準備遠端更新。
 en.RemoteDeployFailed=Could not prepare the remote update.
+zhtw.RemoteProgressTitle=正在更新 UltraVNC
+en.RemoteProgressTitle=Updating UltraVNC
+zhtw.RemoteProgressDetail=服務重啟後重新連線，即可查看更新結果。
+en.RemoteProgressDetail=Reconnect after the service restarts to see the update result.
+zhtw.RemoteProgressPreparing=正在準備並驗證更新檔案…
+en.RemoteProgressPreparing=Preparing and verifying the update files…
+zhtw.RemoteProgressStopping=正在停止 UltraVNC 服務…
+en.RemoteProgressStopping=Stopping the UltraVNC service…
+zhtw.RemoteProgressInstalling=正在替換程式檔案…
+en.RemoteProgressInstalling=Replacing application files…
+zhtw.RemoteProgressStarting=正在啟動服務並檢查監聽連接埠…
+en.RemoteProgressStarting=Starting the service and checking its listening ports…
+zhtw.RemoteProgressReady=遠端更新已完成。UltraVNC 服務已重新啟動，您可以繼續使用原本的連線方式。
+en.RemoteProgressReady=The update is complete. The UltraVNC service has restarted. You can connect as before.
+zhtw.RemoteProgressFailed=遠端更新未完成。請查看 UltraVNC 安裝目錄中最新的 update-backup-* 資料夾內的 update.log。
+en.RemoteProgressFailed=The update failed. See update.log in the newest update-backup-* folder inside the UltraVNC installation directory.
+zhtw.RemoteProgressTimedOut=背景工作尚未回報結果。更新可在背景繼續。請查看更新記錄，再決定是否重試。
+en.RemoteProgressTimedOut=The background task has not reported a result yet and can continue independently. Check the update log before retrying.
 de.RemoteDeployConfirm=Die VNC-Verbindung wird kurz getrennt. Das Update läuft auf diesem PC weiter und startet den Dienst neu. Update starten?
 fr.RemoteDeployConfirm=La connexion VNC sera brièvement interrompue. La mise à jour continuera sur ce PC et redémarrera le service. Démarrer la mise à jour ?
 it.RemoteDeployConfirm=La connessione VNC si interromperà per breve tempo. L’aggiornamento continuerà su questo PC e riavvierà il servizio. Avviare l’aggiornamento?
@@ -152,8 +170,35 @@ de.RemoteDeployPreflightFailed=Das Hintergrund-Update konnte nicht gestartet wer
 fr.RemoteDeployPreflightFailed=Impossible de lancer la mise à jour en arrière-plan. Vérifiez qu’UltraVNC 1.8.4.6 ou antérieur est installé et que le service UltraVNC et le Planificateur de tâches sont activés. Code %1.
 it.RemoteDeployPreflightFailed=Impossibile avviare l’aggiornamento in background. Verifica che UltraVNC 1.8.4.6 o precedente sia installato e che il servizio UltraVNC e l’Utilità di pianificazione siano attivi. Codice %1.
 de.RemoteDeployFailed=Das Remote-Update konnte nicht vorbereitet werden.
+de.RemoteProgressTitle=UltraVNC wird aktualisiert
+de.RemoteProgressDetail=Nach dem Neustart des Dienstes können Sie das Ergebnis über die VNC-Verbindung sehen.
+de.RemoteProgressPreparing=Update-Dateien werden vorbereitet und überprüft…
+de.RemoteProgressStopping=UltraVNC-Dienst wird beendet…
+de.RemoteProgressInstalling=Programmdateien werden ersetzt…
+de.RemoteProgressStarting=Dienst wird neu gestartet und Listener werden überprüft…
+de.RemoteProgressReady=Das Update ist abgeschlossen. Der UltraVNC-Dienst wurde neu gestartet. Stellen Sie die Verbindung wie gewohnt her.
+de.RemoteProgressFailed=Das Update ist fehlgeschlagen. Prüfen Sie update.log im neuesten Ordner update-backup-* im UltraVNC-Installationsordner.
+de.RemoteProgressTimedOut=Der Hintergrundtask hat noch kein Ergebnis gemeldet. Prüfen Sie das Update-Protokoll, bevor Sie es erneut versuchen.
 fr.RemoteDeployFailed=Impossible de préparer la mise à jour à distance.
+fr.RemoteProgressTitle=Mise à jour d’UltraVNC
+fr.RemoteProgressDetail=Reconnectez-vous après le redémarrage du service pour voir le résultat.
+fr.RemoteProgressPreparing=Préparation et vérification des fichiers de mise à jour…
+fr.RemoteProgressStopping=Arrêt du service UltraVNC…
+fr.RemoteProgressInstalling=Remplacement des fichiers du programme…
+fr.RemoteProgressStarting=Redémarrage du service et vérification des ports d’écoute…
+fr.RemoteProgressReady=La mise à jour est terminée. Le service UltraVNC a redémarré. Vous pouvez vous reconnecter comme d’habitude.
+fr.RemoteProgressFailed=La mise à jour a échoué. Consultez update.log dans le dossier update-backup-* le plus récent du répertoire d’installation UltraVNC.
+fr.RemoteProgressTimedOut=La tâche en arrière-plan n’a encore signalé aucun résultat. Consultez le journal avant de réessayer.
 it.RemoteDeployFailed=Impossibile preparare l’aggiornamento remoto.
+it.RemoteProgressTitle=Aggiornamento di UltraVNC
+it.RemoteProgressDetail=Riconnettiti dopo il riavvio del servizio per vedere il risultato.
+it.RemoteProgressPreparing=Preparazione e verifica dei file di aggiornamento…
+it.RemoteProgressStopping=Arresto del servizio UltraVNC…
+it.RemoteProgressInstalling=Sostituzione dei file del programma…
+it.RemoteProgressStarting=Riavvio del servizio e verifica delle porte in ascolto…
+it.RemoteProgressReady=Aggiornamento completato. Il servizio UltraVNC è stato riavviato. Puoi riconnetterti come prima.
+it.RemoteProgressFailed=Aggiornamento non riuscito. Controlla update.log nella cartella update-backup-* più recente della directory di installazione di UltraVNC.
+it.RemoteProgressTimedOut=L’operazione in background non ha ancora restituito un risultato. Controlla il registro prima di riprovare.
 zhtw.StopExistingFailed=無法停止 UltraVNC 服務。請確認服務狀態後，再執行安裝。
 en.StopExistingFailed=The UltraVNC service could not be stopped. Check its status and run Setup again.
 zhtw.firewall=正在設定 Windows 防火牆…
@@ -314,6 +359,7 @@ Name: "installDriver"; Description: "{cm:AddVirtualMonitorDriverWin10}";Componen
 
 [Files]
 Source: "Remote-Update.ps1"; Flags: dontcopy
+Source: "64\xp\Update-Check.ps1"; DestDir: "{app}"; Components: UltraVNC_Server; Flags: ignoreversion
 Source: "payload.json"; DestDir: "{tmp}\remote-assets"; Flags: dontcopy
 Source: "payload\*"; DestDir: "{tmp}\remote-assets\payload"; Flags: dontcopy recursesubdirs
 Source: "art\remote-desktops.png"; Flags: dontcopy
@@ -415,7 +461,7 @@ Filename: "{syswow64}\netsh"; Parameters: "advfirewall firewall add rule name=""
 Filename: "{syswow64}\netsh"; Parameters: "advfirewall firewall add rule name=""UltraVNC Server UDP"" dir=in action=allow program=""{app}\winvnc.exe"" protocol=UDP enable=yes"; Flags: runhidden; StatusMsg: "{cm:firewall}"; MinVersion: 0,5.01; Components: UltraVNC_Server
 Filename: "{syswow64}\netsh"; Parameters: "advfirewall firewall add rule name=""UltraVNC Viewer TCP"" dir=out action=allow program=""{app}\vncviewer.exe"" protocol=TCP enable=yes"; Flags: runhidden; StatusMsg: "{cm:firewall}"; MinVersion: 0,5.01; Components: UltraVNC_Viewer
 Filename: "{syswow64}\netsh"; Parameters: "advfirewall firewall add rule name=""UltraVNC Viewer UDP"" dir=out action=allow program=""{app}\vncviewer.exe"" protocol=UDP enable=yes"; Flags: runhidden; StatusMsg: "{cm:firewall}"; MinVersion: 0,5.01; Components: UltraVNC_Viewer
-Filename: "https://uvnc.com/downloads/ultravnc.html"; Flags: nowait postinstall shellexec runasoriginaluser skipifsilent; Description: "{cm:ShowLatestVersions}"
+Filename: "{#MyAppUpdatesURL}"; Flags: nowait postinstall shellexec runasoriginaluser skipifsilent; Description: "{cm:ShowLatestVersions}"
 
 [UninstallRun]
 Filename: "pnputil.exe"; Parameters: "/delete-driver ""{app}\UVncVirtualDisplay64\UVncVirtualDisplay.inf"" /uninstall"; WorkingDir: "{app}\UVncVirtualDisplay64"; Flags: 64bit runhidden; StatusMsg: "{cm:UninstallingVirtualDriver}"
@@ -444,6 +490,8 @@ Filename: "{userappdata}\UltraVNC\options.vnc"; Section: "options"; Key: "Langua
 var
   InstallModePage: TWizardPage;
   RemoteDeployRadio: TNewRadioButton;
+  RemoteProgress: TOutputProgressWizardPage;
+  RemoteJob: String;
   RemoteDeployFinished: Boolean;
 
 procedure UpdateInstallModeButton(Sender: TObject);
@@ -497,6 +545,7 @@ var
   Divider: TBevel;
   SupportButton: TNewButton;
   ContentLeft, ContentWidth, TextLeft, TextWidth, OptionTop: Integer;
+  ServiceStartType: Cardinal;
 begin
   InstallModePage := CreateCustomPage(wpWelcome, 'UltraVNC', CustomMessage('SetupEdition'));
   if WizardSilent then Exit;
@@ -535,7 +584,12 @@ begin
   AddModeText(CustomMessage('RemoteDeployReconnect'), TextLeft,
     Description.Top + Description.Height + ScaleY(8), TextWidth, 10, False);
   StandardInstallRadio.Checked := True;
+  if (CompareText(ExpandConstant('{param:UPDATESOURCE|}'), 'github') = 0) and
+     RegQueryDWordValue(HKLM, 'SYSTEM\CurrentControlSet\Services\uvnc_service', 'Start', ServiceStartType) and
+     (ServiceStartType <> 4) then
+    RemoteDeployRadio.Checked := True;
 
+  RemoteProgress := CreateOutputProgressPage(CustomMessage('RemoteProgressTitle'), CustomMessage('RemoteProgressDetail'));
   SupportButton := TNewButton.Create(WizardForm);
   SupportButton.Parent := WizardForm;
   SupportButton.Caption := CustomMessage('SupportUltraVNC');
@@ -556,16 +610,58 @@ begin
   Result := WizardSilent and (PageID = InstallModePage.ID);
 end;
 
-function QueueRemoteDeploy(var ExitCode: Integer): Boolean;
+procedure RemoteDeployOutput(const Line: String; const IsError, FirstLine: Boolean);
+var
+  Phase: String;
+begin
+  Log(Line);
+  if IsError then Exit;
+  if Pos('UVNC_JOB=', Line) = 1 then
+    RemoteJob := Copy(Line, 10, Length(Line))
+  else if Pos('UVNC_PHASE=', Line) = 1 then
+  begin
+    Phase := Copy(Line, 12, Length(Line));
+    if Phase = 'STOPPING' then
+    begin
+      RemoteProgress.SetText(CustomMessage('RemoteProgressStopping'), '');
+      RemoteProgress.SetProgress(2, 5);
+    end
+    else if Phase = 'INSTALLING' then
+    begin
+      RemoteProgress.SetText(CustomMessage('RemoteProgressInstalling'), '');
+      RemoteProgress.SetProgress(3, 5);
+    end
+    else if Phase = 'STARTING' then
+    begin
+      RemoteProgress.SetText(CustomMessage('RemoteProgressStarting'), '');
+      RemoteProgress.SetProgress(4, 5);
+    end
+    else if Phase = 'READY' then
+      RemoteProgress.SetProgress(5, 5);
+  end;
+end;
+
+function ValidRemoteJob(const Job: String): Boolean;
+var
+  Index: Integer;
+begin
+  Result := False;
+  if (Length(Job) <> 54) or (Pos('UltraVNC-RemoteUpdate-', Job) <> 1) then Exit;
+  for Index := 23 to Length(Job) do
+    if Pos(Job[Index], '0123456789abcdef') = 0 then Exit;
+  Result := True;
+end;
+
+function RunRemoteDeploy(const Options: String; var ExitCode: Integer): Boolean;
 var
   Arguments: String;
   PowerShell: String;
 begin
   PowerShell := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
   Arguments := '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' +
-    ExpandConstant('{tmp}\Remote-Update.ps1') + '"';
+    ExpandConstant('{tmp}\Remote-Update.ps1') + '"' + Options;
   Result := ExecAndLogOutput(PowerShell, Arguments, ExpandConstant('{tmp}'),
-    SW_SHOWNORMAL, ewWaitUntilTerminated, ExitCode, nil);
+    SW_SHOWNORMAL, ewWaitUntilTerminated, ExitCode, @RemoteDeployOutput);
 end;
 
 procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
@@ -584,32 +680,41 @@ begin
   Result := False;
   if MsgBox(CustomMessage('RemoteDeployConfirm'), mbConfirmation, MB_YESNO) <> IDYES then Exit;
 
-  WizardForm.NextButton.Enabled := False;
-  WizardForm.BackButton.Enabled := False;
-  WizardForm.CancelButton.Enabled := False;
+  RemoteProgress.SetText(CustomMessage('RemoteProgressPreparing'), '');
+  RemoteProgress.SetProgress(1, 5);
+  RemoteProgress.Show;
   try
     try
+      RemoteJob := '';
       ExtractTemporaryFiles('{tmp}\remote-assets\*');
       ExtractTemporaryFile('Remote-Update.ps1');
-      if not QueueRemoteDeploy(ExitCode) or (ExitCode <> 0) then
+      if not RunRemoteDeploy('', ExitCode) or (ExitCode <> 0) or (not ValidRemoteJob(RemoteJob)) then
       begin
         Log('Could not start the background update. Error code ' + IntToStr(ExitCode));
         MsgBox(FmtMessage(CustomMessage('RemoteDeployPreflightFailed'), [IntToStr(ExitCode)]), mbError, MB_OK);
         Exit;
       end;
+
+      if not RunRemoteDeploy(' -Observe ' + RemoteJob, ExitCode) then ExitCode := 3;
     except
       MsgBox(CustomMessage('RemoteDeployFailed') + #13#10 + GetExceptionMessage, mbError, MB_OK);
       Exit;
     end;
-
-    Log('Background update started. It will continue after Setup closes.');
-    RemoteDeployFinished := True;
   finally
-    WizardForm.NextButton.Enabled := True;
-    WizardForm.BackButton.Enabled := True;
-    WizardForm.CancelButton.Enabled := True;
+    RemoteProgress.Hide;
   end;
-  if RemoteDeployFinished then WizardForm.Close;
+
+  case ExitCode of
+    0:
+      begin
+        RemoteDeployFinished := True;
+        MsgBox(CustomMessage('RemoteProgressReady'), mbInformation, MB_OK);
+        WizardForm.Close;
+      end;
+    2: MsgBox(CustomMessage('RemoteProgressFailed'), mbError, MB_OK);
+  else
+    MsgBox(CustomMessage('RemoteProgressTimedOut'), mbInformation, MB_OK);
+  end;
 end;
 
 var

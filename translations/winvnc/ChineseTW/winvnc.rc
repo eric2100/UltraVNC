@@ -324,6 +324,7 @@ BEGIN
             MENUITEM "首頁",                    ID_VISITUSONLINE_HOMEPAGE
             MENUITEM "論壇",                       ID_VISITUSONLINE_FORUM
             MENUITEM "GitHub",                      ID_VISITUSONLINE_GITHUB
+            MENUITEM "流浪翰繁中加強版（GitHub）", ID_FORK_PROJECT
             MENUITEM "Mastodon",                    ID_VISITUSONLINE_MASTODON
             MENUITEM "Bluesky",                     ID_VISITUSONLINE_BLUESKY
             MENUITEM "Facebook",                    ID_VISITUSONLINE_FACEBOOK
@@ -331,6 +332,8 @@ BEGIN
             MENUITEM "Reddit",                      ID_VISITUSONLINE_REDDIT
             MENUITEM "OpenHub",                     ID_VISITUSONLINE_OPENHUB
         END
+        MENUITEM "檢查繁中版更新…", ID_FORK_CHECK_UPDATE
+        MENUITEM "自動更新設定…", ID_FORK_UPDATE_SETTINGS
         MENUITEM SEPARATOR
         MENUITEM "新增新用戶端",             ID_OUTGOING_CONN
         MENUITEM "中斷所有用戶端(&K)",           ID_KILLCLIENTS
@@ -696,6 +699,7 @@ BEGIN
     IDS_KILL_VIEWERS_QUESTION       "你想中止所有已連線的檢視器嗎？"
     IDS_TRAY_RESTART_SERVER          "重新啟動 UltraVNC 伺服器"
     IDS_TRAY_SHUTDOWN_SERVER         "關閉 UltraVNC 伺服器"
+    IDS_FORK_UPDATE_UNAVAILABLE "無法啟動更新程式。請確認已登入 Windows，並使用完整的繁中加強版安裝程式。"
     IDS_RESTART_SERVER_QUESTION     "你想重新啟動 UltraVNC 伺服器嗎？"
     IDS_CLOSE_SERVER_QUESTION       "你想關閉 UltraVNC 伺服器嗎？"
     IDS_REBOOT_SYSTEM_QUESTION      "你想重新啟動系統嗎？"

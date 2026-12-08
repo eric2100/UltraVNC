@@ -1,4 +1,8 @@
-﻿param([switch]$Apply)
+﻿param(
+    [switch]$Apply,
+    [ValidatePattern('^UltraVNC-RemoteUpdate-[0-9a-f]{32}$')]
+    [string]$Observe
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -14,6 +18,33 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 $programData = [Environment]::GetFolderPath('CommonApplicationData')
 $taskPrefix = 'UltraVNC-RemoteUpdate-'
 $powerShell = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
+
+function Set-UpdatePhase {
+    param([string]$Phase)
+
+    # A phase uses its own empty file, so readers cannot see a partial status.
+    try { [IO.File]::WriteAllText((Join-Path $PSScriptRoot "$Phase.state"), '') }
+    catch { Write-Warning "無法記錄遠端更新進度：$_" }
+}
+
+if ($Observe) {
+    $jobDir = Join-Path $programData $Observe
+    $lastPhase = ''
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    while ($watch.Elapsed.TotalMinutes -lt 5) {
+        foreach ($phase in @('READY', 'FAILED', 'STARTING', 'INSTALLING', 'STOPPING', 'STAGING', 'QUEUED')) {
+            if (Test-Path -LiteralPath (Join-Path $jobDir "$phase.state")) {
+                if ($phase -ne $lastPhase) { Write-Output "UVNC_PHASE=$phase" }
+                $lastPhase = $phase
+                break
+            }
+        }
+        if ($lastPhase -eq 'READY') { exit 0 }
+        if ($lastPhase -eq 'FAILED') { exit 2 }
+        Start-Sleep -Milliseconds 400
+    }
+    exit 3
+}
 
 function Get-UpdateTarget {
     $serviceInfo = Get-CimInstance Win32_Service -Filter "Name='uvnc_service'"
@@ -31,7 +62,7 @@ function Get-UpdateTarget {
 
     $service = Get-Service -Name uvnc_service
     if ($service.Status -notin 'Running', 'Stopped') { throw "服務狀態為 $($service.Status)，請稍候再試。" }
-    [pscustomobject]@{ Directory = Split-Path -LiteralPath $serverExe; Service = $service }
+    [pscustomobject]@{ Directory = Split-Path -LiteralPath $serverExe; Executable = $serverExe; Service = $service }
 }
 
 function Read-UpdateManifest {
@@ -40,7 +71,8 @@ function Read-UpdateManifest {
     $manifest = (Get-Content -LiteralPath (Join-Path $Assets 'payload.json') -Raw | ConvertFrom-Json)
     $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($entry in $manifest) {
-        if ($entry.Path -notmatch '^(languages\\)?[A-Za-z0-9_.-]+\.(exe|dll|dsm)$' -or -not $paths.Add($entry.Path)) {
+        if (($entry.Path -cne 'Update-Check.ps1' -and $entry.Path -notmatch '^(languages\\)?[A-Za-z0-9_.-]+\.(exe|dll|dsm)$') -or
+            -not $paths.Add($entry.Path)) {
             throw '更新檔案路徑無效或重複。'
         }
         $source = Join-Path (Join-Path $Assets 'payload') $entry.Path
@@ -78,7 +110,9 @@ function Start-RemoteUpdate {
         $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero)
         $task = Register-ScheduledTask -TaskName $taskName -Action $action -Principal $system -Settings $settings
         $registered = $true
+        [IO.File]::WriteAllText((Join-Path $stage 'QUEUED.state'), '')
         Start-ScheduledTask -InputObject $task
+        Write-Output "UVNC_JOB=$taskName"
     } catch {
         if ($registered) { Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue }
         Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
@@ -90,8 +124,68 @@ function Stop-UpdateService {
     param([ServiceProcess.ServiceController]$Service)
 
     $Service.Refresh()
-    if ($Service.Status -notin 'Stopped', 'StopPending') { Stop-Service -InputObject $Service }
-    $Service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+    if ($Service.Status -notin 'Stopped', 'StopPending') { Stop-Service -InputObject $Service -NoWait }
+    $Service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(45))
+}
+
+function Get-UpdateListenerPorts {
+    param($Target)
+
+    if (-not (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue)) { return }
+    $name = $Target.Service.ServiceName
+    $serviceInfo = Get-CimInstance Win32_Service -Filter "Name='$name'"
+    if (-not $serviceInfo -or -not $serviceInfo.ProcessId) { return }
+
+    $serverPid = $serviceInfo.ProcessId
+    $ids = @(Get-CimInstance Win32_Process -Filter "ProcessId=$serverPid OR ParentProcessId=$serverPid" |
+        Where-Object ExecutablePath -eq $Target.Executable | Select-Object -ExpandProperty ProcessId)
+    if ($ids.Count -gt 0) {
+        Get-NetTCPConnection -State Listen -OwningProcess $ids -ErrorAction SilentlyContinue |
+            Select-Object -ExpandProperty LocalPort -Unique
+    }
+}
+
+function Get-ConfiguredRfbPort {
+    param($Target)
+
+    if (-not (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue)) { return }
+    $legacyIni = Join-Path $Target.Directory 'ultravnc.ini'
+    $ini = Join-Path $programData 'UltraVNC\ultravnc.ini'
+    if ((Test-Path -LiteralPath (Join-Path $Target.Directory 'ultravnc.portable')) -or
+        -not (Test-Path -LiteralPath $ini)) { $ini = $legacyIni }
+    if (-not (Test-Path -LiteralPath $ini -PathType Leaf)) { return }
+
+    $values = @{}
+    $section = ''
+    foreach ($line in [IO.File]::ReadLines($ini)) {
+        if ($line -match '^\s*\[([^\]]+)\]') { $section = $Matches[1] }
+        elseif ($section -eq 'admin' -and $line -match '^\s*(SocketConnect|AutoPortSelect|PortNumber)\s*=\s*([0-9]{1,5})') {
+            $values[$Matches[1]] = [int]$Matches[2]
+        }
+    }
+    if ($values['SocketConnect'] -eq 1 -and $values['AutoPortSelect'] -eq 0 -and
+        $values['PortNumber'] -gt 0 -and $values['PortNumber'] -le 65535) { $values['PortNumber'] }
+}
+
+function Confirm-UpdateService {
+    param($Target, [int[]]$ExpectedPorts)
+
+    $Target.Service.WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
+    Start-Sleep -Seconds 3
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $Target.Service.Refresh()
+        if ($Target.Service.Status -ne 'Running') { throw 'UltraVNC 啟動後已停止。' }
+        if ($ExpectedPorts.Count -eq 0) { return }
+        $ports = @(Get-UpdateListenerPorts $Target)
+        $missing = @($ExpectedPorts | Where-Object { $_ -notin $ports })
+        if ($missing.Count -eq 0) {
+            Write-Host "已確認 TCP 監聽連接埠：$($ExpectedPorts -join ', ')"
+            return
+        }
+        Start-Sleep -Seconds 1
+    } while ($watch.Elapsed.TotalSeconds -lt 45)
+    throw "UltraVNC 服務已啟動，但應使用的 TCP 連接埠未開放：$($missing -join ', ')"
 }
 
 function Install-RemoteUpdate {
@@ -104,6 +198,14 @@ function Install-RemoteUpdate {
     $payload = Join-Path $Assets 'payload'
     $changed = [Collections.Generic.List[object]]::new()
     $restartService = $false
+    $expectedPorts = @(Get-UpdateListenerPorts $target)
+    if ($expectedPorts.Count -gt 0) { Write-Host "更新前的 TCP 監聽連接埠：$($expectedPorts -join ', ')" }
+    $configuredPort = Get-ConfiguredRfbPort $target
+    if ($configuredPort -and $configuredPort -notin $expectedPorts) {
+        $expectedPorts += $configuredPort
+        Write-Host "更新後也會確認設定檔指定的 VNC 連接埠：$configuredPort"
+    }
+    Set-UpdatePhase STAGING
 
     try {
         foreach ($entry in $manifest) {
@@ -117,10 +219,12 @@ function Install-RemoteUpdate {
             if ((Get-FileHash -LiteralPath $prepared).Hash -ne $entry.Hash) { throw "更新暫存檔案驗證失敗：$($entry.Path)" }
         }
 
+        Set-UpdatePhase STOPPING
         Write-Host '更新檔已驗證，正在停止 UltraVNC 服務。'
         $restartService = $true
         Stop-UpdateService $service
 
+        Set-UpdatePhase INSTALLING
         foreach ($entry in $manifest) {
             $destination = Join-Path $installDir $entry.Path
             $original = Join-Path $backup $entry.Path
@@ -134,12 +238,10 @@ function Install-RemoteUpdate {
             if ((Get-FileHash -LiteralPath $destination).Hash -ne $entry.Hash) { throw "安裝後檔案驗證失敗：$($entry.Path)" }
         }
 
+        Set-UpdatePhase STARTING
         Write-Host '檔案更新完成，正在啟動 UltraVNC 服務。'
-        Start-Service -InputObject $service
-        $service.WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
-        Start-Sleep -Seconds 3
-        $service.Refresh()
-        if ($service.Status -ne 'Running') { throw 'UltraVNC 啟動後已停止。' }
+        $service.Start()
+        Confirm-UpdateService $target $expectedPorts
         Write-Host "已更新至 1.8.4.6，服務正在執行。備份：$backup"
     } catch {
         $updateError = $_
@@ -164,8 +266,8 @@ function Install-RemoteUpdate {
             try {
                 $service.Refresh()
                 if ($service.Status -eq 'StopPending') { $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30)) }
-                if ($service.Status -eq 'Stopped') { Start-Service -InputObject $service }
-                $service.WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
+                if ($service.Status -eq 'Stopped') { $service.Start() }
+                Confirm-UpdateService $target $expectedPorts
                 Write-Host '已重新啟動 UltraVNC 服務。'
             } catch { Write-Warning "無法重新啟動 UltraVNC。$_" }
         }
@@ -182,6 +284,7 @@ if ($Apply) {
     if (-not $identity.IsSystem -or (Split-Path -Parent $PSScriptRoot) -ne $programData -or
         $taskName -notmatch '^UltraVNC-RemoteUpdate-[0-9a-f]{32}$') { throw '背景更新工作路徑或執行帳戶無效。' }
     $log = Join-Path $PSScriptRoot 'update.log'
+    $phase = 'FAILED'
     Start-Transcript -Path $log | Out-Null
 }
 
@@ -197,7 +300,13 @@ try {
     if ($Apply) {
         $target = Get-UpdateTarget
         $backup = Join-Path $target.Directory ('update-backup-' + $taskName.Substring($taskPrefix.Length))
+        $null = [IO.Directory]::CreateDirectory($backup)
+        Stop-Transcript | Out-Null
+        Copy-Item -LiteralPath $log -Destination (Join-Path $backup 'update.log')
+        $log = Join-Path $backup 'update.log'
+        Start-Transcript -Path $log -Append | Out-Null
         Install-RemoteUpdate $target $backup (Join-Path $PSScriptRoot 'remote-assets')
+        $phase = 'READY'
     } else {
         Start-RemoteUpdate
     }
@@ -207,16 +316,12 @@ try {
 } finally {
     try {
         if ($Apply) {
-            Stop-Transcript | Out-Null
+            Stop-Transcript -ErrorAction Continue | Out-Null
             Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction Continue
-            if ($backup -and [IO.Directory]::Exists($backup)) {
-                Copy-Item -LiteralPath $log -Destination (Join-Path $backup 'update.log')
-                Remove-Item -LiteralPath $PSScriptRoot -Recurse -Force -ErrorAction Continue
-            } else {
-                # Keep the log for failures before the backup directory was available.
-                $assets = Join-Path $PSScriptRoot 'remote-assets'
-                Remove-Item -LiteralPath $assets -Recurse -Force -ErrorAction Continue
-            }
+            $assets = Join-Path $PSScriptRoot 'remote-assets'
+            Remove-Item -LiteralPath $assets -Recurse -Force -ErrorAction Continue
+            Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction Continue
+            Set-UpdatePhase $phase
         }
     } finally {
         if ($locked) { $mutex.ReleaseMutex() }

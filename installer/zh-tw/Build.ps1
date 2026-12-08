@@ -106,6 +106,7 @@ $installerInputs = [ordered]@{
     (Join-Path $PSScriptRoot 'UltraVNC-ZhTW.iss') = 'UltraVNC-ZhTW.iss'
     (Join-Path $PSScriptRoot 'ChineseTraditional.isl') = 'ChineseTraditional.isl'
     (Join-Path $PSScriptRoot 'Remote-Update.ps1') = 'Remote-Update.ps1'
+    (Join-Path $PSScriptRoot 'Update-Check.ps1') = '64\xp\Update-Check.ps1'
     (Join-Path $PSScriptRoot 'text\Changes-zh-TW.txt') = 'text\Changes-zh-TW.txt'
     (Join-Path $PSScriptRoot 'text\Info-zh-TW.txt') = 'text\Info-zh-TW.txt'
 }
@@ -119,7 +120,7 @@ foreach ($result in $rebuilt.Values) {
 $remoteFiles = @(
     'winvnc.exe', 'vncviewer.exe', 'authadmin.dll', 'authSSP.dll', 'ddengine64.dll', 'logging.dll',
     'logmessages.dll', 'MSLogonACL.exe', 'TokenSetup.exe', 'TokenValidator.dll', 'uvnckeyboardhelper.exe',
-    'vnchooks.dll', 'languages\vnclang_zhtw.dll', 'languages\winvnclang_zhtw.dll'
+    'vnchooks.dll', 'languages\vnclang_zhtw.dll', 'languages\winvnclang_zhtw.dll', 'Update-Check.ps1'
 )
 $manifest = foreach ($relativePath in $remoteFiles) {
     $payloadFile = Join-Path $app $relativePath

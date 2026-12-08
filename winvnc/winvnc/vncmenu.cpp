@@ -23,6 +23,7 @@
 #include <wininet.h>
 #include <shlobj.h>
 #include <userenv.h>
+#include <string>
 
 // Header
 
@@ -58,6 +59,7 @@ extern wchar_t g_hookstring[16];
 static BOOL AeroWasEnabled = FALSE;
 
 static unsigned int WM_TASKBARCREATED = 0;
+static const UINT_PTR ForkUpdateTimer = 3;
 void Open_homepage();
 void Open_forum();
 void Open_github();
@@ -285,6 +287,9 @@ vncMenu::vncMenu(vncServer* server)
 
 	// Install the Tray icon!
 	AddTrayIcon();
+#ifndef SC_20
+	SetTimer(m_hwnd, ForkUpdateTimer, 30000, nullptr);
+#endif
 	CoUninitialize();
 
 }
@@ -298,6 +303,7 @@ vncMenu::~vncMenu()
 #endif // SC_20
 
 	KillTimer(m_hwnd, 1);
+	KillTimer(m_hwnd, ForkUpdateTimer);
 	vnclog.Print(LL_INTERR, VNCLOG("vncmenu killed\n"));
 
 	// adzm 2009-07-05 - Tray icon balloon tips
@@ -767,6 +773,77 @@ bool vncMenu::OpenWebpageFromApp(int iMsg)
 	return true;
 }
 
+static std::wstring ForkSystemTool(const wchar_t* file)
+{
+	wchar_t directory[MAX_PATH];
+	const UINT length = GetSystemDirectoryW(directory, _countof(directory));
+	if (!length || length >= _countof(directory))
+		return {};
+	return std::wstring(directory, length) + L"\\" + file;
+}
+
+static bool StartForkDesktopCommand(const std::wstring& program, const std::wstring& arguments)
+{
+	if (program.empty())
+		return false;
+	std::wstring command = L"\"" + program + L"\" " + arguments;
+	STARTUPINFOW startup{};
+	PROCESS_INFORMATION process{};
+	startup.cb = sizeof(startup);
+	wchar_t desktop[] = L"winsta0\\default";
+	startup.lpDesktop = desktop;
+
+	BOOL started = FALSE;
+	if (settings->RunningFromExternalService()) {
+		DWORD session = 0;
+		HANDLE token = nullptr;
+		if (!ProcessIdToSessionId(GetCurrentProcessId(), &session) || !session ||
+			!WTSQueryUserToken(session, &token))
+			return false;
+		void* environment = nullptr;
+		if (CreateEnvironmentBlock(&environment, token, FALSE)) {
+			started = CreateProcessAsUserW(token, program.c_str(), &command[0], nullptr, nullptr,
+				FALSE, CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT, environment, nullptr,
+				&startup, &process);
+			DestroyEnvironmentBlock(environment);
+		}
+		CloseHandle(token);
+	}
+	else {
+		started = CreateProcessW(program.c_str(), &command[0], nullptr, nullptr, FALSE,
+			CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process);
+	}
+
+	if (started) {
+		CloseHandle(process.hThread);
+		CloseHandle(process.hProcess);
+	}
+	return started != FALSE;
+}
+
+static bool StartForkUpdate(const wchar_t* mode)
+{
+	wchar_t filename[MAX_PATH];
+	const DWORD length = GetModuleFileNameW(nullptr, filename, _countof(filename));
+	if (!length || length >= _countof(filename))
+		return false;
+	std::wstring script(filename, length);
+	const auto separator = script.find_last_of(L'\\');
+	if (separator == std::wstring::npos)
+		return false;
+	script.resize(separator + 1);
+	script += L"Update-Check.ps1";
+	if (GetFileAttributesW(script.c_str()) == INVALID_FILE_ATTRIBUTES)
+		return false;
+
+	std::wstring arguments = L"-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" +
+		script + L"\" -Mode " + mode;
+	if (_stricmp(settings->getLanguage(), "zhtw") == 0)
+		arguments += L" -TraditionalChinese";
+	return StartForkDesktopCommand(ForkSystemTool(L"WindowsPowerShell\\v1.0\\powershell.exe"),
+		arguments);
+}
+
 char newuser[UNLEN + 1];
 // Process window messages
 LRESULT CALLBACK vncMenu::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, LPARAM lParam)
@@ -802,6 +879,10 @@ LRESULT CALLBACK vncMenu::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, LPARAM lP
 				_this->FlashTrayIcon(_this->m_server->AuthClientCount() != 0);
 				_this->authClientCount = _this->m_server->AuthClientCount();
 			}
+		}
+		else if (wParam == ForkUpdateTimer) {
+			SetTimer(hwnd, ForkUpdateTimer, 60 * 60 * 1000, nullptr);
+			StartForkUpdate(L"Automatic");
 		}
 		else if (wParam == 2) {
 			if (settings->RunningFromExternalService() && settings->getRdpmode()) {
@@ -922,6 +1003,22 @@ LRESULT CALLBACK vncMenu::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, LPARAM lP
 			if (settings->RunningFromExternalService() && OpenWebpageFromService("cmd /c start https://github.com/ultravnc"));
 			else
 				OpenWebpageFromApp(ID_VISITUSONLINE_GITHUB);
+			break;
+
+
+		case ID_FORK_PROJECT:
+			StartForkDesktopCommand(ForkSystemTool(L"cmd.exe"),
+				L"/d /c start \"\" \"https://github.com/eric2100/UltraVNC\"");
+			break;
+
+		case ID_FORK_CHECK_UPDATE:
+		case ID_FORK_UPDATE_SETTINGS:
+			if (!StartForkUpdate(LOWORD(wParam) == ID_FORK_CHECK_UPDATE ? L"Check" : L"Settings")) {
+				wchar_t message[256]{};
+				if (LoadStringW(hInstResDLL, IDS_FORK_UPDATE_UNAVAILABLE, message, _countof(message)) ||
+					LoadStringW(hAppInstance, IDS_FORK_UPDATE_UNAVAILABLE, message, _countof(message)))
+					MessageBoxW(hwnd, message, L"UltraVNC", MB_OK | MB_ICONWARNING);
+			}
 			break;
 
 		case ID_VISITUSONLINE_MASTODON:

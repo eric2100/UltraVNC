@@ -8,6 +8,7 @@
 - 繁中 WebViewer、中繼器管理頁面及命令列工具。
 - SecureVNCPlugin 設定視窗由 Server 套用翻譯，建置時沿用官方簽章外掛。
 - 單一 x64 Inno Setup 提供一般安裝與遠端更新，介面依 Windows 設定切換淺色與深色。在被控端選擇「遠端更新部署」後，Windows 工作排程器會在背景完成更新。VNC 連線會在服務重啟時暫時中斷，之後可用原設定重新連線。更新失敗時會嘗試還原舊檔並重新啟動服務。更新結果記錄在安裝目錄的 `update-backup-*` 資料夾內的 `update.log`。如果還沒建立備份目錄便失敗，請查看 `%ProgramData%\UltraVNC-RemoteUpdate-*` 內的同名記錄。
+- 伺服器通知區選單可檢查此 fork 的 [GitHub Releases](https://github.com/eric2100/UltraVNC/releases)。預設每天檢查一次，發現新版時詢問是否下載。安裝程式會比對 GitHub 提供的 SHA-256，並在安裝前取得使用者確認。可從「自動更新設定」停用每日檢查。
 - 遠端相容性仍在測試，包含曾出現通過密碼驗證後逾時的情況。
 
 ## 在 Windows 建置 x64 安裝程式
@@ -21,6 +22,8 @@ Set-Location UltraVNC
 ```
 
 將 `innounp.exe` 加入 PATH，或使用 `-InnoUnpacker` 指定完整路徑。Inno Setup 若安裝在其他目錄，以 `-InnoCompiler` 指定 `ISCC.exe`。也可用 `-Dependencies` 指向既有的 vcpkg `x64-windows-static` 目錄。安裝程式預設輸出至 `out/zh-tw/`。建置使用固定的上游 noVNC 子模組，再套用本分支的 noVNC 修正。 [安裝與建置原始碼](installer/zh-tw/)
+
+發布可供自動更新的開發版時，先更新 `installer/zh-tw/Update-Check.ps1` 的 `$installedTag`，例如 `v1.8.4.6-dev.2`。建置後以相同標籤建立 GitHub 預發行版本，並上傳原檔名的 x64 Inno Setup 安裝程式。更新器只選用較新的標籤及含 SHA-256 雜湊的完整套件。
 
 ## 授權
 

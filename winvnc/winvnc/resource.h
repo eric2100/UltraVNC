@@ -602,12 +602,16 @@
 #define IDS_SETTINGS_SERVICE_STOPPED                32939
 #define IDS_TRAY_RESTART_SERVER                     32940
 #define IDS_TRAY_SHUTDOWN_SERVER                    32941
+#define ID_FORK_PROJECT                             32942
+#define ID_FORK_CHECK_UPDATE                        32943
+#define ID_FORK_UPDATE_SETTINGS                     32944
+#define IDS_FORK_UPDATE_UNAVAILABLE                 32945
 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_3D_CONTROLS                     1
 #define _APS_NEXT_RESOURCE_VALUE        213
-#define _APS_NEXT_COMMAND_VALUE         32942
+#define _APS_NEXT_COMMAND_VALUE         32946
 #define _APS_NEXT_CONTROL_VALUE         1391
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
