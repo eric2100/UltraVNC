@@ -1,4 +1,4 @@
-// This file is part of UltraVNC
+﻿// This file is part of UltraVNC
 // https://github.com/ultravnc/UltraVNC
 // https://uvnc.com/
 //
@@ -31,6 +31,8 @@
 #include <vector>
 #include <algorithm>
 #include <conio.h>
+#include "../common/ConsoleUtf8Output.h"
+
 
 static bool SetStoragePathsFromExeDir()
 {
@@ -65,13 +67,14 @@ static bool SetStoragePathsFromExeDir()
 
 int main(int argc, char* argv[])
 {
+    ConsoleUtf8Output consoleOutput;
     if (argc < 2)
     {
-        fprintf(stderr, "Usage: %s <username> [base32-secret]\n", argv[0]);
-        fprintf(stderr, "       %s -password <username> [password]   (provision SCRAM-SHA-256)\n", argv[0]);
-        fprintf(stderr, "       %s list                                  (list users + credential types)\n", argv[0]);
-        fprintf(stderr, "       %s delete <username>                   (remove all credentials)\n", argv[0]);
-        fprintf(stderr, "If the base32 secret is omitted, a random 160-bit secret is generated.\n");
+        fprintf(stderr, "用法：%s <username> [base32-secret]\n", argv[0]);
+        fprintf(stderr, "       %s -password <username> [password]   （設定 SCRAM-SHA-256）\n", argv[0]);
+        fprintf(stderr, "       %s list                                  （列出使用者和認證方式）\n", argv[0]);
+        fprintf(stderr, "       %s delete <username>                   （移除所有認證資料）\n", argv[0]);
+        fprintf(stderr, "省略 Base32 密鑰時，會隨機產生 160 位元密鑰。\n");
         return 1;
     }
 
@@ -92,7 +95,7 @@ int main(int argc, char* argv[])
         std::sort(all.begin(), all.end());
 
         if (all.empty())
-            printf("No users provisioned.\n");
+            printf("尚未設定使用者。\n");
         for (const auto& u : all)
         {
             std::string factors;
@@ -110,7 +113,7 @@ int main(int argc, char* argv[])
     {
         if (argc < 3)
         {
-            fprintf(stderr, "Usage: %s delete <username>\n", argv[0]);
+            fprintf(stderr, "用法：%s delete <username>\n", argv[0]);
             return 1;
         }
         const char* user = argv[2];
@@ -118,7 +121,7 @@ int main(int argc, char* argv[])
         TokenCore::DeleteProtectedValue("SCRAM", user);
         TokenCore::DeleteProtectedValue("SessionTokens", user);
         TokenCore::DeleteProtectedValue("TotpLastStep", user);
-        printf("Removed TOTP, SCRAM and session credentials for '%s'\n", user);
+        printf("已移除「%s」的 TOTP、SCRAM 及工作階段認證資料。\n", user);
         return 0;
     }
 
@@ -127,7 +130,7 @@ int main(int argc, char* argv[])
     {
         if (argc < 3)
         {
-            fprintf(stderr, "Usage: %s -password <username> [password]\n", argv[0]);
+            fprintf(stderr, "用法：%s -password <username> [password]\n", argv[0]);
             return 1;
         }
         const char* user = argv[2];
@@ -139,7 +142,7 @@ int main(int argc, char* argv[])
         else
         {
             // Read without echo.
-            fprintf(stdout, "Password for %s: ", user);
+            fprintf(stdout, "請輸入「%s」的密碼：", user);
             fflush(stdout);
             int c;
             while ((c = _getch()) != '\r' && c != '\n' && c != EOF)
@@ -148,21 +151,21 @@ int main(int argc, char* argv[])
         }
         if (password.empty())
         {
-            fprintf(stderr, "Empty password\n");
+            fprintf(stderr, "密碼不可空白。\n");
             return 1;
         }
         ScramSha256::Verifier v;
         if (!ScramSha256::MakeVerifier(password, v))
         {
-            fprintf(stderr, "Failed to derive SCRAM verifier\n");
+            fprintf(stderr, "無法產生 SCRAM 驗證資料。\n");
             return 1;
         }
         if (!TokenCore::WriteProtectedValue("SCRAM", user, ScramSha256::VerifierToString(v)))
         {
-            fprintf(stderr, "Failed to store SCRAM verifier\n");
+            fprintf(stderr, "無法儲存 SCRAM 驗證資料。\n");
             return 1;
         }
-        printf("SCRAM-SHA-256 verifier stored for user '%s' (%u iterations)\n",
+        printf("已儲存「%s」的 SCRAM-SHA-256 驗證資料（疊代 %u 次）。\n",
                user, (unsigned)v.iterations);
         printf("INI: %s\n", TokenCore::GetSecretStoreIniPath().c_str());
         return 0;
@@ -188,20 +191,20 @@ int main(int argc, char* argv[])
     {
         if (!TokenCore::GenerateRandomBase32Secret(secretBase32))
         {
-            fprintf(stderr, "Failed to generate random secret\n");
+            fprintf(stderr, "無法產生隨機密鑰。\n");
             return 1;
         }
     }
 
     if (!TokenCore::ValidateBase32(secretBase32))
     {
-        fprintf(stderr, "Invalid base32 secret (length must be a multiple of 8, A-Z2-7)\n");
+        fprintf(stderr, "Base32 密鑰無效（長度須為 8 的倍數，字元限 A–Z 和 2–7）。\n");
         return 1;
     }
 
     if (!TokenCore::WriteTotpSecret(user, secretBase32))
     {
-        fprintf(stderr, "Warning: failed to store secret (Credential Manager or INI fallback)\n");
+        fprintf(stderr, "警告：無法將密鑰儲存至認證管理員或備援 INI。\n");
     }
 
     std::string uri = TokenCore::BuildOtpAuthUri(user, secretBase32);
@@ -223,16 +226,16 @@ int main(int argc, char* argv[])
 
     if (!TokenCore::WriteQrBmpToFile(uri, bmpPath, 6, 4))
     {
-        fprintf(stderr, "Warning: failed to write QR code image\n");
+        fprintf(stderr, "警告：無法儲存 QR 碼圖片。\n");
         bmpPath[0] = '\0';
     }
 
-    printf("User: %s\n", user);
-    printf("Base32 secret: %s\n", secretBase32.c_str());
-    printf("Provisioning URI: %s\n", uri.c_str());
+    printf("使用者：%s\n", user);
+    printf("Base32 密鑰：%s\n", secretBase32.c_str());
+    printf("設定用 URI：%s\n", uri.c_str());
     if (bmpPath[0])
-        printf("QR code image: %s\n", bmpPath);
-    printf("Credential Manager target: UltraVNC_TOTP_%s\n", user);
-    printf("INI fallback: %s\n", TokenCore::GetSecretStoreIniPath().c_str());
+        printf("QR 碼圖片：%s\n", bmpPath);
+    printf("認證管理員項目：UltraVNC_TOTP_%s\n", user);
+    printf("備援 INI：%s\n", TokenCore::GetSecretStoreIniPath().c_str());
     return 0;
 }

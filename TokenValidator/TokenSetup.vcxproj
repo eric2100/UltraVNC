@@ -94,7 +94,9 @@ if exist "C:\uvnc\sign.bat" call "C:\uvnc\sign.bat" "C:\uvnc\32\xp\$(TargetFileN
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="TokenSetup.cpp" />
+    <ClCompile Include="TokenSetup.cpp">
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
     <ClCompile Include="TokenCore.cpp" />
     <ClCompile Include="..\3rdparty\qrcodegen\qrcodegen.cpp" />
     <ClCompile Include="..\common\Base64.cpp" />

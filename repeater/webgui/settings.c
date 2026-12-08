@@ -1,4 +1,4 @@
-// This file is part of UltraVNC
+﻿// This file is part of UltraVNC
 // https://github.com/ultravnc/UltraVNC
 // https://uvnc.com/
 //
@@ -231,9 +231,9 @@ Read_settings()
 		Save_settings();
 		/* Show password on first run - GUI app has no console */
 		{
-			char msg[512];
-			sprintf_s(msg, 512, "UltraVNC Repeater first run configuration saved.\n\nConnect to: http://localhost:%d/\nUser: admin\nPassword: %s\n\nPlease save this password. It will not be shown again.", saved_portHTTP, saved_password);
-			MessageBox(NULL, msg, "UltraVNC Repeater - Admin Password", MB_OK | MB_ICONINFORMATION);
+			wchar_t msg[512];
+			swprintf_s(msg, _countof(msg), L"已儲存 UltraVNC 中繼器的初始設定。\n\n管理網址：http://localhost:%d/\n使用者：admin\n密碼：%hs\n\n請妥善保存這組密碼。這個視窗只會顯示一次。", saved_portHTTP, saved_password);
+			MessageBoxW(NULL, msg, L"UltraVNC 中繼器管理密碼", MB_OK | MB_ICONINFORMATION);
 		}
 	}
 	else
@@ -436,11 +436,11 @@ list_servers(wi_sess * sess,char *txt)
 	int i;
 	strcpy_s(txt, 4000, "<table class=\"style2\" style=\"width: 800px\">");
 	strcat_s(txt,4000,"<tr>");
-		strcat_s(txt,4000,"<td style=\"width: 40px; height: 23px\" class=\"style3\">Slot</td>");
-		strcat_s(txt,4000,"<td style=\"width: 160px; height: 23px\" class=\"style3\">Time</td>");
-		strcat_s(txt,4000,"<td style=\"width: 90px; height: 23px\" class=\"style3\">ID nummer</td>");
-		strcat_s(txt,4000,"<td style=\"width: 150px; height: 23px\" class=\"style3\">Connection from</td>");
-		strcat_s(txt,4000,"<td style=\"width: 250px; height: 23px\" class=\"style3\">comment</td>");
+		strcat_s(txt,4000,"<td style=\"width: 40px; height: 23px\" class=\"style3\">編號</td>");
+		strcat_s(txt,4000,"<td style=\"width: 160px; height: 23px\" class=\"style3\">時間</td>");
+		strcat_s(txt,4000,"<td style=\"width: 90px; height: 23px\" class=\"style3\">ID</td>");
+		strcat_s(txt,4000,"<td style=\"width: 150px; height: 23px\" class=\"style3\">連線來源</td>");
+		strcat_s(txt,4000,"<td style=\"width: 250px; height: 23px\" class=\"style3\">備註</td>");
 	strcat_s(txt,4000,"</tr>");
 	wi_printf(sess, "%s", txt );
 
@@ -486,11 +486,11 @@ list_viewers(wi_sess * sess,char *txt)
 	int i;
 	strcpy_s(txt, 4000, "<table class=\"style2\" style=\"width: 800px\">");
 	strcat_s(txt,4000,"<tr>");
-		strcat_s(txt,4000,"<td style=\"width: 40px; height: 23px\" class=\"style3\">Slot</td>");
-		strcat_s(txt,4000,"<td style=\"width: 160px; height: 23px\" class=\"style3\">Time</td>");
-		strcat_s(txt,4000,"<td style=\"width: 90px; height: 23px\" class=\"style3\">ID nummer</td>");
-		strcat_s(txt,4000,"<td style=\"width: 150px; height: 23px\" class=\"style3\">Connection from</td>");
-		strcat_s(txt,4000,"<td style=\"width: 250px; height: 23px\" class=\"style3\">comment</td>");
+		strcat_s(txt,4000,"<td style=\"width: 40px; height: 23px\" class=\"style3\">編號</td>");
+		strcat_s(txt,4000,"<td style=\"width: 160px; height: 23px\" class=\"style3\">時間</td>");
+		strcat_s(txt,4000,"<td style=\"width: 90px; height: 23px\" class=\"style3\">ID</td>");
+		strcat_s(txt,4000,"<td style=\"width: 150px; height: 23px\" class=\"style3\">連線來源</td>");
+		strcat_s(txt,4000,"<td style=\"width: 250px; height: 23px\" class=\"style3\">備註</td>");
 	strcat_s(txt,4000,"</tr>");
 	wi_printf(sess, "%s", txt );
 
@@ -537,14 +537,14 @@ list_connections(wi_sess * sess,char *txt)
 	int j;
 	strcpy_s(txt, 4000, "<table class=\"style2\" style=\"width: 800px\">");
 	strcat_s(txt,4000,"<tr>");
-		strcat_s(txt,4000,"<td style=\"width: 40px; height: 23px\" class=\"style3\">Slot</td>");
-		strcat_s(txt,4000,"<td style=\"width: 160px; height: 23px\" class=\"style3\">Time</td>");
-		strcat_s(txt,4000,"<td style=\"width: 90px; height: 23px\" class=\"style3\">ID nummer</td>");
-		strcat_s(txt,4000,"<td style=\"width: 200px; height: 23px\" class=\"style3\">Viewer</td>");
-		strcat_s(txt,4000,"<td style=\"width: 200px; height: 23px\" class=\"style3\">Server</td>");
-		strcat_s(txt,4000,"<td style=\"width: 75px; height: 23px\" class=\"style3\">Total kb</td>");
+		strcat_s(txt,4000,"<td style=\"width: 40px; height: 23px\" class=\"style3\">編號</td>");
+		strcat_s(txt,4000,"<td style=\"width: 160px; height: 23px\" class=\"style3\">時間</td>");
+		strcat_s(txt,4000,"<td style=\"width: 90px; height: 23px\" class=\"style3\">ID</td>");
+		strcat_s(txt,4000,"<td style=\"width: 200px; height: 23px\" class=\"style3\">檢視器</td>");
+		strcat_s(txt,4000,"<td style=\"width: 200px; height: 23px\" class=\"style3\">伺服器</td>");
+		strcat_s(txt,4000,"<td style=\"width: 75px; height: 23px\" class=\"style3\">總流量（kb）</td>");
 		strcat_s(txt,4000,"<td style=\"width: 75px; height: 23px\" class=\"style3\">kb/s</td>");
-		strcat_s(txt,4000,"<td style=\"width: 250px; height: 23px\" class=\"style3\">comment</td>");
+		strcat_s(txt,4000,"<td style=\"width: 250px; height: 23px\" class=\"style3\">備註</td>");
 	strcat_s(txt,4000,"</tr>");
 	wi_printf(sess, "%s", txt );
 	strcpy_s(txt, 4000, "");

@@ -1,4 +1,4 @@
-// This file is part of UltraVNC
+﻿// This file is part of UltraVNC
 // https://github.com/ultravnc/UltraVNC
 // https://uvnc.com/
 //
@@ -412,6 +412,8 @@ char passwd2[MAXPWLEN + 1] = {};
 #define u16 unsigned short
 #define u32 unsigned int
 #include <intrin.h>
+#include "../../common/ConsoleUtf8Output.h"
+
 
 u16 getVolumeHash()
 {
@@ -440,6 +442,7 @@ unsigned short getCpuHash()
 
 int main(int argc, char* argv[])
 {
+    ConsoleUtf8Output consoleOutput;
 	IniFile myIniFile;
 	unsigned char key[8] = { 23,82,107,6,35,78,88,7 };
 	SYSTEM_INFO siSysInfo;
@@ -459,7 +462,7 @@ int main(int argc, char* argv[])
 	{		
 		strcpy_s(passwd, argv[1]);
 		if (strcmp(passwd, "-secure") == 0){
-			std::cout << "Usage: [-secure] password\n";
+			std::cout << "用法：[-secure] password\n";
 			return 0;
 		}
 		if (strlen(passwd) == 0) return 0;
@@ -470,7 +473,7 @@ int main(int argc, char* argv[])
 	{
 		strcpy_s(passwd2, argv[1]);
 		if (strcmp(passwd2, "-secure") != 0){
-			std::cout << "Usage: [-secure] password\n";
+			std::cout << "用法：[-secure] password\n";
 			return 0;
 		}
 		strcpy_s(passwd, argv[2]);
@@ -481,7 +484,7 @@ int main(int argc, char* argv[])
 	}
 	else
 	{
-		std::cout << "Usage: [-secure] password\n";
+		std::cout << "用法：[-secure] password\n";
 	}
 
 	return 0;

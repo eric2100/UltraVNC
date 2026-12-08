@@ -1,4 +1,4 @@
-// This file is part of UltraVNC
+﻿// This file is part of UltraVNC
 // https://github.com/ultravnc/UltraVNC
 // https://uvnc.com/
 //
@@ -138,8 +138,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
     if(ptr)
         ptr[1]='\0'; /* truncate program name */
     if(!SetCurrentDirectory(dir)) {
-        MessageBox(hwnd, "Cannot set current directory",
-            "UltraVNC", MB_ICONERROR);
+        MessageBoxW(hwnd, L"無法設定目前的工作目錄。",
+            L"UltraVNC 中繼器", MB_ICONERROR);
         return 1;
     }
 
@@ -335,8 +335,8 @@ static LRESULT CALLBACK wndProc(HWND hwnd_local, UINT message, WPARAM wParam, LP
             save_file(hwnd_local);
             break;
         case IDM_SETUP:
-            MessageBox(hwnd_local, "Function not implemented",
-                "UltraVNC_Repeater", MB_ICONERROR);
+            MessageBoxW(hwnd_local, L"這項功能尚未實作。",
+            L"UltraVNC 中繼器", MB_ICONERROR);
             break;
         };
         return TRUE;
@@ -510,7 +510,6 @@ static LRESULT CALLBACK settings_proc(HWND hDlg, UINT message,
 
 static LRESULT CALLBACK pass_proc(HWND hDlg, UINT message,
         WPARAM wParam, LPARAM lParam) {
-    char titlebar[STRLEN];
     WORD cchPassword;
 
     switch (message) {
@@ -518,9 +517,7 @@ static LRESULT CALLBACK pass_proc(HWND hDlg, UINT message,
         /* Set the default push button to "Cancel." */
         SendMessage(hDlg, DM_SETDEFID, (WPARAM) IDCANCEL, (LPARAM) 0);
 
-        safecopy(titlebar, "Private key: ");
-        safeconcat(titlebar, "options.key");
-        SetWindowText(hDlg, titlebar);
+        SetWindowTextW(hDlg, L"私密金鑰：options.key");
 		win_log("init");
         return TRUE;
 
@@ -563,8 +560,8 @@ static LRESULT CALLBACK pass_proc(HWND hDlg, UINT message,
 
 
 static void save_file(HWND hwnd_local) {
-    char szFileName[MAX_PATH];
-    OPENFILENAME ofn;
+    wchar_t szFileName[MAX_PATH];
+    OPENFILENAMEW ofn;
     HANDLE hFile;
 
     ZeroMemory(&ofn, sizeof(ofn));
@@ -572,22 +569,23 @@ static void save_file(HWND hwnd_local) {
 
     ofn.lStructSize=sizeof(ofn);
     ofn.hwndOwner=hwnd_local;
-    ofn.lpstrFilter="Log Files (*.log)\0*.log\0All Files (*.*)\0*.*\0\0";
+    ofn.lpstrFilter=L"日誌檔 (*.log)\0*.log\0所有檔案 (*.*)\0*.*\0\0";
     ofn.lpstrFile=szFileName;
     ofn.nMaxFile=MAX_PATH;
-    ofn.lpstrDefExt="LOG";
-    ofn.lpstrInitialDir=".";
+    ofn.lpstrDefExt=L"LOG";
+    ofn.lpstrInitialDir=L".";
 
-    ofn.lpstrTitle="Save Log";
+    ofn.lpstrTitle=L"儲存日誌";
     ofn.Flags=OFN_EXPLORER | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY |
         OFN_OVERWRITEPROMPT;
-    if(!GetSaveFileName(&ofn))
+    if(!GetSaveFileNameW(&ofn))
         return;
 
-    if((hFile=CreateFile((LPCSTR)szFileName, GENERIC_WRITE,
+    if((hFile=CreateFileW(szFileName, GENERIC_WRITE,
             0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL,
             (HANDLE) NULL))==INVALID_HANDLE_VALUE) {
-        MessageBox(hwnd_local, "File open failed", "UltraVNC_Repeater", MB_ICONERROR);
+        MessageBoxW(hwnd_local, L"無法開啟檔案。",
+            L"UltraVNC 中繼器", MB_ICONERROR);
         return;
     }
     CloseHandle(hFile);
@@ -612,8 +610,8 @@ static int start_service(void) {
     };
 
     if(!StartServiceCtrlDispatcher(serviceTable)) {
-        MessageBox(hwnd, "Unable to start the service",
-            "repeater_service", MB_ICONERROR);
+        MessageBoxW(hwnd, L"無法啟動中繼器服務。",
+            L"UltraVNC 中繼器", MB_ICONERROR);
         return 1;
     }
     return 0; /* NT service started */
@@ -624,8 +622,8 @@ static int install_service(void) {
 
     scm=OpenSCManager(0, 0, SC_MANAGER_CREATE_SERVICE);
     if(!scm) {
-        MessageBox(hwnd, "Failed to open service control manager",
-            "repeater_service", MB_ICONERROR);
+        MessageBoxW(hwnd, L"無法開啟服務控制管理員。",
+            L"UltraVNC 中繼器", MB_ICONERROR);
         return 1;
     }
     service=CreateService(scm,
@@ -634,13 +632,13 @@ static int install_service(void) {
         SERVICE_AUTO_START, SERVICE_ERROR_NORMAL, service_path,
         NULL, NULL, NULL, NULL, NULL);
     if(!service) {
-        MessageBox(hwnd, "Failed to create a new service",
-            "repeater_service", MB_ICONERROR);
+        MessageBoxW(hwnd, L"無法建立中繼器服務。",
+            L"UltraVNC 中繼器", MB_ICONERROR);
         CloseServiceHandle(scm);
         return 1;
     }
-    MessageBox(hwnd, "Service installed", "repeater_service",
-        MB_ICONINFORMATION);
+    MessageBoxW(hwnd, L"已安裝中繼器服務。",
+            L"UltraVNC 中繼器", MB_ICONINFORMATION);
     CloseServiceHandle(service);
     CloseServiceHandle(scm);
     return 0;
@@ -652,41 +650,41 @@ static int uninstall_service(void) {
 
     scm=OpenSCManager(0, 0, SC_MANAGER_CONNECT);
     if(!scm) {
-        MessageBox(hwnd, "Failed to open service control manager",
-            "repeater_service", MB_ICONERROR);
+        MessageBoxW(hwnd, L"無法開啟服務控制管理員。",
+            L"UltraVNC 中繼器", MB_ICONERROR);
         return 1;
     }
     service=OpenService(scm, "repeater_service",
         SERVICE_QUERY_STATUS | DELETE);
     if(!service) {
-        MessageBox(hwnd, "Failed to open the service",
-            "repeater_service", MB_ICONERROR);
+        MessageBoxW(hwnd, L"無法開啟中繼器服務。",
+            L"UltraVNC 中繼器", MB_ICONERROR);
         CloseServiceHandle(scm);
         return 1;
     }
     if(!QueryServiceStatus(service, &serviceStatus_local)) {
-        MessageBox(hwnd, "Failed to query service status",
-            "repeater_service", MB_ICONERROR);
+        MessageBoxW(hwnd, L"無法查詢中繼器服務的狀態。",
+            L"UltraVNC 中繼器", MB_ICONERROR);
         CloseServiceHandle(service);
         CloseServiceHandle(scm);
         return 1;
     }
     if(serviceStatus_local.dwCurrentState!=SERVICE_STOPPED) {
-        MessageBox(hwnd, "The service is still running",
-            "repeater_service", MB_ICONERROR);
+        MessageBoxW(hwnd, L"中繼器服務仍在執行。",
+            L"UltraVNC 中繼器", MB_ICONERROR);
         CloseServiceHandle(service);
         CloseServiceHandle(scm);
         return 1;
     }
     if(!DeleteService(service)) {
-        MessageBox(hwnd, "Failed to delete the service",
-            "repeater_service", MB_ICONERROR);
+        MessageBoxW(hwnd, L"無法刪除中繼器服務。",
+            L"UltraVNC 中繼器", MB_ICONERROR);
         CloseServiceHandle(service);
         CloseServiceHandle(scm);
         return 1;
     }
-    MessageBox(hwnd, "Service uninstalled", "repeater_service",
-        MB_ICONINFORMATION);
+    MessageBoxW(hwnd, L"已解除安裝中繼器服務。",
+            L"UltraVNC 中繼器", MB_ICONINFORMATION);
     CloseServiceHandle(service);
     CloseServiceHandle(scm);
     return 0;

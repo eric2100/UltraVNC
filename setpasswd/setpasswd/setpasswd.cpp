@@ -1,4 +1,4 @@
-// This file is part of UltraVNC
+﻿// This file is part of UltraVNC
 // https://github.com/ultravnc/UltraVNC
 // https://uvnc.com/
 //
@@ -16,6 +16,8 @@
 #include "inifile.h"
 #include <time.h>
 #include <bcrypt.h>
+#include "../../common/ConsoleUtf8Output.h"
+
 #pragma comment(lib, "bcrypt.lib")
 
 unsigned char fixedkey[8] = {23,82,107,6,35,78,88,7};
@@ -412,7 +414,7 @@ void gen_random(char *s, const int len) {
         do {
             if (BCryptGenRandom(NULL, &b, 1, BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0) {
                 // CSPRNG unavailable: better to fail than emit a guessable password.
-                fprintf(stderr, "setpasswd: secure random source unavailable\n");
+                fprintf(stderr, "setpasswd：無法取得安全的亂數來源。\n");
                 exit(1);
             }
         } while (b >= limit);
@@ -447,6 +449,7 @@ static void do_random(IniFile &myIniFile)
 
 int main(int argc, char* argv[])
 {
+    ConsoleUtf8Output consoleOutput;
 	char epasswd[MAXPWLEN+1];
 	IniFile myIniFile;
 	memset(passwd,0,8);
@@ -455,16 +458,16 @@ int main(int argc, char* argv[])
 	// No args: show info/usage only
 	if (argc==1)
 	{
-		printf("UltraVNC SetPasswd\n");
-		printf("Config: %s\n", myIniFile.myInifile);
+		printf("UltraVNC 密碼設定\n");
+		printf("組態檔：%s\n", myIniFile.myInifile);
 		printf("\n");
-		printf("Usage:\n");
-		printf("  setpasswd <password>             Set primary password\n");
-		printf("  setpasswd <password> <password2> Set primary and view-only password\n");
-		printf("  setpasswd -random                Generate random passwords (only if not set)\n");
+		printf("用法：\n");
+		printf("  setpasswd <password>             設定主要密碼\n");
+		printf("  setpasswd <password> <password2> 設定主要密碼及唯讀密碼\n");
+		printf("  setpasswd -random                產生隨機密碼（僅在尚未設定時執行）\n");
 		printf("\n");
-		printf("Primary password:   %s\n", myIniFile.ReadPassword(passwd, MAXPWLEN) ? "set" : "not set");
-		printf("View-only password: %s\n", myIniFile.ReadPassword2(passwd2, MAXPWLEN) ? "set" : "not set");
+		printf("主要密碼：%s\n", myIniFile.ReadPassword(passwd, MAXPWLEN) ? "已設定" : "未設定");
+		printf("唯讀密碼：%s\n", myIniFile.ReadPassword2(passwd2, MAXPWLEN) ? "已設定" : "未設定");
 		return 0;
 	}
 

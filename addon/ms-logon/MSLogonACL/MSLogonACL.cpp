@@ -1,4 +1,4 @@
-// This file is part of UltraVNC
+﻿// This file is part of UltraVNC
 // https://github.com/ultravnc/UltraVNC
 // https://uvnc.com/
 //
@@ -13,6 +13,9 @@
 #include <locale.h>
 #include <wchar.h>
 #include <tchar.h>
+#include <fcntl.h>
+#include <io.h>
+#include <cstdio>
 #include "MSLogonACL.h"
 #include "vncImportACL.h"
 #include "vncExportACL.h"
@@ -38,7 +41,8 @@ int _tmain(int argc, TCHAR *argv[])
 					return 1;
 				}
 				if (!_tfreopen(argv[3], _T("r"), stdin)) {
-					_tprintf(_T("Error opening file %s"), argv[3]);
+					_setmode(_fileno(stderr), _O_U8TEXT);
+					fwprintf(stderr, L"無法開啟檔案：%ls\n", argv[3]);
 					usage_(argv[0]);
 					return 1;
 				}
@@ -47,7 +51,8 @@ int _tmain(int argc, TCHAR *argv[])
 		} else if (_tcsicmp(argv[1], _T("/e")) == 0 || _tcsicmp(argv[1], _T("-e")) == 0) {
 			if (argc > 2)
 				if (!_tfreopen(argv[2], _T("w"), stdout)) {
-					_tprintf(_T("Error opening file %s"), argv[2]);
+					_setmode(_fileno(stderr), _O_U8TEXT);
+					fwprintf(stderr, L"無法開啟檔案：%ls\n", argv[2]);
 					usage_(argv[0]);
 					return 1;
 				}
@@ -95,13 +100,16 @@ export_()
 }
 
 
-void usage_(const TCHAR *appname){
-	_tprintf(_T("Usage:\n%s /e <file>\n\t for exporting an ACL to an (optional) file.\n"), appname);
-	_tprintf(_T("%s /i <mode> <file>\n\t for importing an ACL where mode is either\n"), appname);
-	_tprintf(_T("\t/o for override or /a for append and file holds the ACEs.\n"));
-	_tprintf(_T("For the format of the ACEs first configure some groups/users\n"));
-	_tprintf(_T("with the graphical VNC Properties and then export the ACL.\n"));
-	_tprintf(_T("The computer name can be replaced by a \".\" (a dot),\n"));
-	_tprintf(_T("the computer's domain name by \"..\" (two dots).\n"));
+void usage_(const TCHAR *appname)
+{
+	_setmode(_fileno(stdout), _O_U8TEXT);
+	wprintf(L"用法：\n"
+	        L"%ls /e <file>\n"
+	        L"  匯出存取控制清單（ACL）。省略檔名時，輸出到主控台。\n"
+	        L"%ls /i <mode> <file>\n"
+	        L"  從檔案匯入存取控制項目（ACE）。/o 覆寫，/a 附加。\n"
+	        L"若要查看格式，先在 UltraVNC 設定中新增群組或使用者，再匯出 ACL。\n"
+	        L"「.」代表本機電腦名稱，「..」代表本機電腦的網域名稱。\n",
+	        appname, appname);
 }
 

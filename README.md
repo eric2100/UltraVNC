@@ -1,3 +1,34 @@
+# UltraVNC 非官方・流浪翰繁中加強版
+
+這是 [UltraVNC](https://github.com/ultravnc/UltraVNC) 的臺灣繁體中文社群 fork，由流浪翰維護。開發測試版以公開的 VeNCryptTLS 提交 `686678a4` 為原始碼基底。官方下載版的版本資源為 1.8.4.6，該提交的版本檔為 1.8.4.5。此 fork 以 1.8.4.6-dev 標示測試安裝程式。
+
+## 內容
+
+- Viewer 與 Server、連線及憑證警告、伺服器設定、權杖管理員及遠端工作階段選擇的繁中介面。
+- 繁中 WebViewer、中繼器管理頁面及命令列工具。
+- SecureVNCPlugin 設定視窗由 Server 套用翻譯，建置時沿用官方簽章外掛。
+- 單一 x64 Inno Setup 提供一般安裝與遠端更新。更新程式先核對檔案雜湊，並在服務無法啟動時嘗試還原。
+- 遠端相容性仍在測試，包含曾出現通過密碼驗證後逾時的情況。
+
+## 在 Windows 建置 x64 安裝程式
+
+需要 Git、PowerShell 7、Visual Studio 2022 或 Build Tools 的 C++ 桌面開發工作負載、Windows SDK、vcpkg、Inno Setup 6.7 及 innounp 2.70.1 或較新版本。請下載官方 **1.8.4.6-dev x64 安裝程式**，作為原始簽章外掛、驅動程式及其餘上游資源的輸入。建置腳本會核對官方 SHA-256 `dcb0870a2023e824f158201df04af8d559bed2c76217747e31320b333124f371`。 [官方下載頁](https://uvnc.com/downloads/ultravnc/176-ultravnc-1-8-4-6.html)
+
+```powershell
+git clone --branch zh-tw-enhanced https://github.com/eric2100/UltraVNC.git
+Set-Location UltraVNC
+.\installer\zh-tw\Build.ps1 -OfficialSetup C:\Downloads\UltraVNC_1846-dev_x64_Setup.exe -VcpkgRoot C:\vcpkg
+```
+
+將 `innounp.exe` 加入 PATH，或使用 `-InnoUnpacker` 指定完整路徑。Inno Setup 若安裝在其他目錄，以 `-InnoCompiler` 指定 `ISCC.exe`。也可用 `-Dependencies` 指向既有的 vcpkg `x64-windows-static` 目錄。安裝程式預設輸出至 `out/zh-tw/`。建置使用固定的上游 noVNC 子模組，再套用本分支的 noVNC 修正。 [安裝與建置原始碼](installer/zh-tw/)
+
+## 授權
+
+本分支的 UltraVNC 繁中修改與安裝腳本沿用上游 [GNU GPL v3](LICENSE)。原始版權聲明及第三方元件授權仍適用。官方簽章外掛、驅動程式和未修改的上游二進位檔由官方下載取得。 [上游 UltraVNC](https://github.com/ultravnc/UltraVNC)
+
+---
+
+
 <!--
 // This file is part of UltraVNC
 // https://github.com/ultravnc/UltraVNC

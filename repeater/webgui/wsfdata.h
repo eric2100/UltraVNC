@@ -17,13 +17,13 @@
 
 extern em_file efslist[38];
 
-extern  unsigned char index_html1[1315];
-extern  unsigned char passwd_html2[1383];
-extern  unsigned char settings_html3[4399];
-extern  unsigned char ok_html4[513];
-extern  unsigned char nok_html5[528];
-extern  unsigned char log_html6[867];
-extern  unsigned char comment_html7[1923];
+extern  unsigned char index_html1[1711];
+extern  unsigned char passwd_html2[1787];
+extern  unsigned char settings_html3[4520];
+extern  unsigned char ok_html4[925];
+extern  unsigned char nok_html5[926];
+extern  unsigned char log_html6[1272];
+extern  unsigned char comment_html7[2340];
 extern  unsigned char images2_jpg8[1702];
 extern  unsigned char connections_txt9[39];
 extern  unsigned char viewer_access_txt10[41];

@@ -102,6 +102,8 @@ struct TLSSession
 	SecBuffer		inBuffers[5], outBuffers[5];
 	SecPkgContext_StreamSizes tlsSizes;
 	char			lastError[1024];
+	wchar_t			lastErrorWide[1024] = {};
+	HRESULT			lastErrorCode = S_OK;
 	wchar_t			cipherSuite[128] = {};
 	bool			modernCredentials;
 
@@ -494,7 +496,7 @@ struct TLSSession
 		chainParams.cbSize = sizeof(chainParams);
 		if (!CertGetCertificateChain(NULL, pRemoteCert, NULL, NULL, &chainParams, CERT_CHAIN_REVOCATION_CHECK_CHAIN, 0, &pChainContext))
 		{
-			SetLastError("CertGetCertificateChain failed", FACILITY_WIN32 | GetLastError());
+			SetLastError("CertGetCertificateChain failed", HRESULT_FROM_WIN32(GetLastError()));
 			goto Exit;
 		}
 		if (pChainContext->cChain == 0)
@@ -510,7 +512,7 @@ struct TLSSession
 		policyStatus.cbSize = sizeof(policyStatus);
 		if (!CertVerifyCertificateChainPolicy(CERT_CHAIN_POLICY_SSL, pChainContext, &policyPara, &policyStatus))
 		{
-			SetLastError("CertVerifyCertificateChainPolicy failed", FACILITY_WIN32 | GetLastError());
+			SetLastError("CertVerifyCertificateChainPolicy failed", HRESULT_FROM_WIN32(GetLastError()));
 			goto Exit;
 		}
 		if (FAILED(policyStatus.dwError))
@@ -575,21 +577,21 @@ private:
 
 	bool SetLastError(char *error, HRESULT hr = S_OK)
 	{
+		lastErrorCode = hr;
+		lastErrorWide[0] = L'\0';
 		if (hr != S_OK)
 		{
-			wchar_t wmsg[1024];
-			FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, hr, 0, wmsg, _countof(wmsg), NULL);
-			for (int i = (int)wcslen(wmsg) - 1; i >= 0 && !wmsg[i + 1]; i--)
-				if (wmsg[i] == L'\r' || wmsg[i] == L'\n' || wmsg[i] == L'.')
-					wmsg[i] = L'\0';
-			char msg[1024];
-			WideCharToMultiByte(CP_ACP, 0, wmsg, -1, msg, sizeof(msg), NULL, NULL);
-			if (error)
-				sprintf_s(lastError, "%s. %s (0x%X)", error, msg, hr);
-			else
-				sprintf_s(lastError, "%s (0x%X)", msg, hr);
-		} 
-		else strcpy_s(lastError, error);
+			DWORD length = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+				NULL, hr, 0, lastErrorWide, _countof(lastErrorWide), NULL);
+			while (length && (lastErrorWide[length - 1] == L'\r' || lastErrorWide[length - 1] == L'\n'))
+				lastErrorWide[--length] = L'\0';
+			char message[1024] = {};
+			WideCharToMultiByte(CP_ACP, 0, lastErrorWide, -1, message, _countof(message), NULL, NULL);
+			_snprintf_s(lastError, _TRUNCATE, "%s%s%s (0x%08X)",
+				error ? error : "", error && message[0] ? ". " : "", message, static_cast<unsigned>(hr));
+		}
+		else
+			strcpy_s(lastError, error ? error : "");
 		return false;
 	}
 };
@@ -807,29 +809,50 @@ void ClientConnection::AuthVeNCrypt()
 			_stprintf_s(key, MAX_HOST_NAME_LEN, _T("%s:%d"), m_host, m_port);
 			ThumbHost host(key, m_opts->getDefaultOptionsFileName());
 			TCHAR hex[256] = { 0 };
-			bool done = false;
-			if (GetCertificateThumbprint(session.pRemoteCert, hex, _countof(hex)) && host.CompareThumbprint(hex))
-				done = true;
+			const bool hasThumbprint = session.pRemoteCert && GetCertificateThumbprint(session.pRemoteCert, hex, _countof(hex));
+			bool done = hasThumbprint && host.CompareThumbprint(hex);
 			while (!done)
 			{
 				int nButtonPressed = 0;
-				WCHAR msg[1024];
-				swprintf_s(msg, L"%hs\n\nDo you want to continue?\n", session.lastError);
+				const auto text = [this](UINT id) {
+					const wchar_t* data = nullptr;
+					int length = LoadStringW(m_hInstResDLL, id, reinterpret_cast<LPWSTR>(&data), 0);
+					if (!length)
+						length = LoadStringW(GetModuleHandleW(nullptr), id, reinterpret_cast<LPWSTR>(&data), 0);
+					return length ? std::wstring(data, length) : std::wstring();
+				};
+				UINT reasonId = 0;
+				switch (session.lastErrorCode)
+				{
+				case CERT_E_UNTRUSTEDROOT: reasonId = IDS_CERT_UNTRUSTED_ROOT; break;
+				case CERT_E_CN_NO_MATCH: reasonId = IDS_CERT_NAME_MISMATCH; break;
+				case CERT_E_EXPIRED: reasonId = IDS_CERT_EXPIRED; break;
+				}
+				std::wstring reason = reasonId ? text(reasonId) : session.lastErrorWide;
+				if (reason.empty())
+					reason = text(IDS_CERT_UNKNOWN_ERROR);
+				wchar_t errorCode[16];
+				swprintf_s(errorCode, L"0x%08X", static_cast<unsigned>(session.lastErrorCode));
+				const std::wstring message = reason + L" (" + errorCode + L")\n\n" + text(IDS_CERT_CONTINUE);
+				const auto title = text(IDS_L88);
+				const auto instruction = text(IDS_CERT_INVALID);
+				const auto view = text(IDS_CERT_VIEW);
+				const auto remember = text(IDS_CERT_REMEMBER);
 				TASKDIALOGCONFIG tc = { 0 };
-				const TASKDIALOG_BUTTON buttons[] = { { IDNO, L"View Certificate" } };
+				const TASKDIALOG_BUTTON buttons[] = { { IDNO, view.c_str() } };
 				BOOL bPersist = FALSE;
 				tc.cbSize = sizeof(tc);
 				tc.dwFlags = TDF_SIZE_TO_CONTENT;
 				tc.dwCommonButtons = TDCBF_OK_BUTTON | TDCBF_CANCEL_BUTTON;
-				tc.pszWindowTitle = L"UltraVNC Viewer - Warning";
+				tc.pszWindowTitle = title.c_str();
 				tc.hInstance = m_hInstResDLL;
 				tc.pszMainIcon = MAKEINTRESOURCEW(IDR_TRAY);
-				tc.pszMainInstruction = L"Invalid server certificate";
-				tc.pszContent = msg;
+				tc.pszMainInstruction = instruction.c_str();
+				tc.pszContent = message.c_str();
 				tc.pButtons = buttons;
 				tc.cButtons = _countof(buttons);
-				tc.nDefaultButton = 1;
-				tc.pszVerificationText = L"Don't ask anymore";
+				tc.nDefaultButton = IDCANCEL;
+				tc.pszVerificationText = hasThumbprint ? remember.c_str() : nullptr;
 				TaskDialogIndirect(&tc, &nButtonPressed, NULL, &bPersist);
 				switch (nButtonPressed)
 				{
@@ -843,7 +866,12 @@ void ClientConnection::AuthVeNCrypt()
 					CryptUIDlgViewCertificate(&vc, &changed);
 					break;
 				}
-				case IDCANCEL:
+				case IDOK:
+					if (bPersist && hasThumbprint)
+						host.SaveThumbprint(hex);
+					done = true;
+					break;
+				default:
 					Pressed_Cancel = true;
 					if (!session.Shutdown(outbuf))
 						return SetLastError(session.lastError);
@@ -854,11 +882,6 @@ void ClientConnection::AuthVeNCrypt()
 						outbuf.size = 0;
 					}
 					throw CancelException(L"Authentication cancelled");
-					break;
-				default:
-					if (bPersist)
-						host.SaveThumbprint(hex);
-					done = true;
 					break;
 				}
 			}

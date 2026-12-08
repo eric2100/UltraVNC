@@ -699,6 +699,7 @@
 #define IDS_N12                         50320
 #define IDS_N13                         50321
 #define IDS_N14                         50322
+#define IDS_VIEWER_PRODUCT_NAME         50420
 #define IDS_LANGUAGE_NAME               50323
 #define IDS_I4                          50324
 #define IDS_TAB_ENCODERS                50400
@@ -717,6 +718,15 @@
 
 // Next default values for new objects
 // 
+#define IDS_CERT_INVALID                   50421
+#define IDS_CERT_VIEW                      50422
+#define IDS_CERT_REMEMBER                  50423
+#define IDS_CERT_CONTINUE                  50424
+#define IDS_CERT_UNTRUSTED_ROOT            50425
+#define IDS_CERT_NAME_MISMATCH             50426
+#define IDS_CERT_EXPIRED                   50427
+#define IDS_CERT_UNKNOWN_ERROR             50428
+
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NO_MFC                     1

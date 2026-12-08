@@ -234,3 +234,5 @@ TokenValidator/*.exe
 TokenValidator/*.totp.ini
 TokenValidator/*_totp.bmp
 TokenValidator/__pycache__/
+
+/out/zh-tw/

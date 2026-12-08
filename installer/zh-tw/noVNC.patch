@@ -1,0 +1,45 @@
+diff --git a/core/ra2.js b/core/ra2.js
+index d330b84..2b70c14 100644
+--- a/core/ra2.js
++++ b/core/ra2.js
+@@ -202,6 +202,7 @@ export default class RSAAESAuthenticationState extends EventTargetMixin {
+         if (this._sock.rQshift16() !== clientKeyBytes) {
+             throw new Error("RA2: wrong encrypted message length");
+         }
++        await this._waitSockAsync(clientKeyBytes);
+         const serverEncryptedRandom = this._sock.rQshiftBytes(clientKeyBytes);
+         const serverRandom = await legacyCrypto.decrypt(
+             { name: "RSA-PKCS1-v1_5" }, clientRSACipher, serverEncryptedRandom);
+diff --git a/core/rfb.js b/core/rfb.js
+index 8c31573..44e6474 100644
+--- a/core/rfb.js
++++ b/core/rfb.js
+@@ -2281,6 +2281,7 @@ export default class RFB extends EventTargetMixin {
+         if (this._fbDepth == 24) {
+             encs.push(encodings.pseudoEncodingVMwareCursor);
+             encs.push(encodings.pseudoEncodingCursor);
++            if (this.remotePointerPosition) encs.push(-232); // RFB PointerPos
+         }
+ 
+         RFB.messages.clientEncodings(this._sock, encs);
+@@ -2705,6 +2706,12 @@ export default class RFB extends EventTargetMixin {
+             case encodings.pseudoEncodingVMwareCursor:
+                 return this._handleVMwareCursor();
+ 
++            case -232: // RFB PointerPos
++                this.dispatchEvent(new CustomEvent("remotepointer", {
++                    detail: { x: this._FBU.x, y: this._FBU.y },
++                }));
++                return true;
++
+             case encodings.pseudoEncodingCursor:
+                 return this._handleCursor();
+ 
+@@ -3069,6 +3076,7 @@ export default class RFB extends EventTargetMixin {
+             hotx: hotx, hoty: hoty, w: w, h: h,
+         };
+         this._refreshCursor();
++        if (this.remotePointerPosition) this.dispatchEvent(new Event("remotepointershape"));
+     }
+ 
+     _shouldShowDotCursor() {

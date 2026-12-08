@@ -25,7 +25,7 @@
 #define _USING_V110_SDK71_
 #define _ATL_XP_TARGETING
 #if !defined(__MINGW32__)
-#include <atlbase.h> // ATL smart pointers
+#include <wrl/client.h> // Windows SDK COM smart pointer
 #endif
 #include <shlguid.h> // shell GUIDs
 #include <shlobj.h>  // IActiveDesktop
@@ -112,11 +112,11 @@ HRESULT EnableActiveDesktop(bool enable)
 {
 #if !defined(__MINGW32__)
 	CoInitialize(NULL);
-	CComQIPtr<IActiveDesktop, &IID_IActiveDesktop>	pIActiveDesktop;
+	Microsoft::WRL::ComPtr<IActiveDesktop>	pIActiveDesktop;
 	
 	HRESULT		hr;
 
-	hr = pIActiveDesktop.CoCreateInstance(CLSID_ActiveDesktop, NULL, CLSCTX_INPROC_SERVER);
+	hr = CoCreateInstance(CLSID_ActiveDesktop, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(pIActiveDesktop.GetAddressOf()));
 	if (!SUCCEEDED(hr))
 		return hr;
 

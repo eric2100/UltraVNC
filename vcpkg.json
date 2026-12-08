@@ -9,6 +9,8 @@
     "zstd",
     "libjpeg-turbo",
     "liblzma",
+    "libspng",
+    "bzip2",
     "libsodium",
     "minizip-ng"
   ],

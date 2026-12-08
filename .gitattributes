@@ -1,0 +1,2 @@
+installer/zh-tw/noVNC.patch text eol=lf -whitespace
+winvnc/winvnc/res/webviewer_index_zh_tw.html text eol=lf

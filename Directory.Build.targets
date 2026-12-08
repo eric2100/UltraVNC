@@ -1,0 +1,14 @@
+<Project>
+  <ItemDefinitionGroup Condition="'$(ZhTwDependencies)' != ''">
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(ZhTwDependencies)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ResourceCompile>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)installer\zh-tw\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ResourceCompile>
+    <Link>
+      <AdditionalLibraryDirectories>$(ZhTwDependencies)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>minizip-ng.lib;libzs.lib;lzma.lib;zstd.lib;jpeg.lib;turbojpeg.lib;spng_static.lib;bz2.lib;libsodium.lib;shlwapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+</Project>
