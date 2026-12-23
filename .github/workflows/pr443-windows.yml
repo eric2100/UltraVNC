@@ -1,0 +1,34 @@
+name: PR 443 batch transfer checks
+on:
+  push:
+    branches: [qa/pr443-batch-d410a66]
+    paths:
+      - 'tests/pr443/**'
+      - '.github/workflows/pr443-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: github.repository == 'eric2100/UltraVNC'
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare original and patched C++ dispatch cases with MSVC
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          python tests\pr443\dispatch.py
+      - name: Windows PowerShell 5.1 data integrity and local lock probes
+        if: success() || failure()
+        shell: cmd
+        run: powershell.exe -NoLogo -NoProfile -NonInteractive -File tests\pr443\SelfTest.ps1
+      - name: PowerShell 7 data integrity and local lock probes
+        if: success() || failure()
+        shell: cmd
+        run: pwsh.exe -NoLogo -NoProfile -NonInteractive -File tests\pr443\SelfTest.ps1
