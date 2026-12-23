@@ -1,0 +1,76 @@
+﻿UltraVNC PR 443 | Local validation | 2026-12-23 (Taiwan)
+Reference 0437b5fc804c6eb93f8c570a3090710e573c07f8 -> d410a66ec725605682a27ae4978960cf9092af80
+
+Environment: Debian 13 x64, PowerShell 7.4.19, isolated temporary directories.
+Commands exercised the extracted scripts with spaces and Chinese characters in their path.
+This file records local tests only. Temporary directory identifiers have been shortened.
+No Windows PowerShell 5.1, NTFS fault injection, Viewer/Server build, network
+transfer, desktop session, packet capture or C++ dispatch simulation was run.
+Control and fault inventories below were prepared locally, without UltraVNC.
+
+SelfTest.ps1 (exit 0)
+MISMATCH is required in negative checks. The assertions verified the result codes,
+expected file counts, difference categories and JSON status.
+Local self-test. MISMATCH lines in the negative checks are expected.
+READY: <temporary>/測試 Payload | 1,029 files, 94,461,953 bytes verified. Flat = 1,024 files, 90 MiB.
+Folder MATCH | SHA-256 1029/1029 | bytes 94461953/94461953 | differences 0
+Flat MATCH | SHA-256 1024/1024 | bytes 94371840/94371840 | differences 0
+One MATCH | SHA-256 2/2 | bytes 1114112/1114112 | differences 0
+Required absent: 0002-data.bin
+Many MATCH | SHA-256 2/2 | bytes 1114112/1114112 | differences 0
+Required absent: 0002-data.bin, 0003-data.bin, 0004-data.bin, 0005-data.bin, 0006-data.bin, 0007-data.bin, 0008-data.bin, 0009-data.bin
+Read MATCH | SHA-256 2/2 | bytes 5242880/5242880 | differences 0
+Required absent: 1022-read.bin
+Cancel MATCH | SHA-256 1/1 | bytes 1048576/1048576 | differences 0
+Required absent: 1022-read.bin, 1023-after.bin, 1024-last.bin
+Cancel MATCH | SHA-256 4/4 | bytes 26214400/26214400 | differences 0
+Empty MATCH | SHA-256 4/4 | bytes 589824/589824 | differences 0
+Probe MATCH | SHA-256 1/1 | bytes 1048576/1048576 | differences 0
+Probe MISMATCH | SHA-256 0/1 | bytes 1048576/1048576 | differences 1
+  Unreadable  0001-data.bin
+One MATCH | SHA-256 3/3 | bytes 1179648/1179648 | differences 0
+One MISMATCH | SHA-256 2/2 | bytes 1179648/1114112 | differences 1
+Required absent: 0002-data.bin
+  UnexpectedDelivery  0002-data.bin
+One MISMATCH | SHA-256 1/2 | bytes 1048576/1114112 | differences 1
+Required absent: 0002-data.bin
+  Missing  0003-data.bin
+Middle90 MATCH | SHA-256 1023/1023 | bytes 94306304/94306304 | differences 0
+Required absent: 0512-data.bin
+Flat MISMATCH | SHA-256 1023/1024 | bytes 94306304/94371840 | differences 1
+  Missing  0512-data.bin
+Middle90 MISMATCH | SHA-256 1021/1023 | bytes 94240781/94306304 | differences 5
+Required absent: 0512-data.bin
+  ExtraDirectory  extra directory
+  Partial  !UVNCPFT-0512-data.bin
+  Extra  extra.txt
+  SHA256  0001-data.bin
+  Size  0002-data.bin
+SKIP: Windows lock probes and release check.
+PASS: 17 local checks. No UltraVNC transfer attempted.
+
+Additional packaging checks (external Python driver, exit 0)
+The driver called the packaged PowerShell tool and independently verified all file
+paths, lengths and SHA-256 digests using Python hashlib. Expected error cases
+require exit 1 (mismatch) or 2 (setup or input error).
+PASS generate exit 0
+PASS existing folder protection exit 2
+PASS independent Python SHA-256 and relative paths 1029/1029, Flat: files=1024, Chinese=93, spaces=224, zero=2
+PASS flat positive exit 0
+PASS report overwrite protection exit 2
+PASS no report inside target exit 2
+PASS missing root exit 2
+PASS wrong fault profile exit 2
+PASS Windows-only gate exit 2
+PASS edited manifest exit 2
+PASS symlink rejection exit 2
+PASS case-only rename exit 1
+PASS missing subtree exit 1
+All additional checks passed. No remote connection.
+
+SHA-256 of tested files
+ddc1a41dd03d8e136bc102b0c2e09d064b18112d85756cf4af355b0a0325dea4  Manifest.csv
+7980280f980426763db11776dc2b660c08186dc15bf6bef6bfc68356f58ae676  README-zh-TW.md
+437fb6de70872231f689df914956b82a36b23482ee3bb69b7ef30fe3212bb85c  RESULTS-EN.md
+9256e8753a6cf4891144af50f8ac5d079e9f2b28eb8fda9da9cea5fc70a7ddce  SelfTest.ps1
+eecdd7d09314db9415af23aab8e9a81a2ca9d856cf1cdfb053e8a9f69d273ef6  UVNC443.ps1
