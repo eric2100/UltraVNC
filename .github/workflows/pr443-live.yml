@@ -55,3 +55,12 @@ jobs:
         with:
           path: lab-bin
           key: pr443-v1-windows2022-d410a66ec725605682a27ae4978960cf9092af80
+      - name: Install Windows UI automation dependencies
+        shell: pwsh
+        run: python -m pip install --disable-pip-version-check pywinauto==0.6.9 psutil==7.0.0
+      - name: Transfer 1024 files in each direction over one direct TCP connection
+        shell: pwsh
+        timeout-minutes: 28
+        env:
+          PYTHONUTF8: '1'
+        run: python -u tests/pr443-live/live.py
