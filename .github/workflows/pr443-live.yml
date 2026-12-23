@@ -1,0 +1,57 @@
+name: UltraVNC PR 443 Windows loopback
+on:
+  push:
+    branches: [qa/pr443-live-d410a66]
+    paths: ['.github/workflows/pr443-live.yml', 'tests/pr443-live/**']
+permissions:
+  contents: read
+jobs:
+  loopback:
+    if: github.repository == 'eric2100/UltraVNC'
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          submodules: true
+          fetch-depth: 0
+      - name: Ensure original Viewer and Server sources
+        shell: pwsh
+        run: |
+          git diff --exit-code d410a66ec725605682a27ae4978960cf9092af80 HEAD -- . ':!tests' ':!.github'
+          if ($LASTEXITCODE) { throw 'Unexpected product diff' }
+      - name: Restore original Release binaries
+        id: bin
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: lab-bin
+          key: pr443-v1-windows2022-d410a66ec725605682a27ae4978960cf9092af80
+      - name: Build Viewer and Server from the PR revision
+        if: steps.bin.outputs.cache-hit != 'true'
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          vcpkg integrate install || exit /b 1
+          set "ARGS=/nologo /m:2 /v:minimal /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:VcpkgTriplet=x64-windows-static"
+          msbuild vncviewer\vncviewer.sln %ARGS% || exit /b 1
+          msbuild winvnc\winvnc\winvnc.vcxproj %ARGS% /p:SolutionDir=%CD%\winvnc\ || exit /b 1
+          msbuild winvnc\createpassword\createpassword.vcxproj %ARGS% /p:SolutionDir=%CD%\winvnc\ || exit /b 1
+      - name: Collect and identify unmodified binaries
+        shell: pwsh
+        run: |
+          if (!(Test-Path lab-bin)) { New-Item lab-bin -ItemType Directory | Out-Null }
+          foreach ($exe in 'vncviewer.exe','winvnc.exe','createpassword.exe') {
+            if (!(Test-Path "lab-bin\$exe")) {
+              $f = Get-ChildItem vncviewer,winvnc -Filter $exe -File -Recurse | Select-Object -First 1
+              if (!$f) { throw "Missing $exe" }
+              Copy-Item -LiteralPath $f.FullName -Destination lab-bin
+            }
+            Write-Host "$exe SHA256 $((Get-FileHash "lab-bin\$exe").Hash)"
+          }
+      - name: Cache only built executables before running any tests
+        if: steps.bin.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: lab-bin
+          key: pr443-v1-windows2022-d410a66ec725605682a27ae4978960cf9092af80
