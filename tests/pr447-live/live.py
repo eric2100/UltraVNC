@@ -1,4 +1,4 @@
-"""Run the unmodified Viewer and Server on an ephemeral GitHub-hosted Windows VM."""
+"""Keep the reference manifest byte-exact. Run the unmodified Viewer and Server on an ephemeral GitHub-hosted Windows VM."""
 import csv
 import ctypes
 import hashlib

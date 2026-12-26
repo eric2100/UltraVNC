@@ -1,0 +1,6 @@
+# Preserve the canonical manifest and the UTF-8 BOM + CRLF scripts across checkouts.
+Manifest.csv -text
+*.ps1 -text
+LOCAL-CHECKS.txt -text
+*.md -text
+*.py text eol=lf
