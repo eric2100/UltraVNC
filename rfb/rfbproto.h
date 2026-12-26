@@ -1089,6 +1089,8 @@ typedef enum {
 	clipFormatMask	= 0x0000FFFF,
 
 	// reserved
+	// Private capability only, not a new clipboard format or payload.
+	clipExplorerTarget = 0x00010000,
 	clipReservedMask= 0x00FF0000,	// more than likely will be used for more formats, but may be used for more actions
 									// or remain unused for years to come.
 

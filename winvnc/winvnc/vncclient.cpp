@@ -74,6 +74,7 @@
 #include <string>
 #include <iterator>
 #include <shlobj.h>
+#include "ExplorerTarget.h"
 #include <userenv.h>
 #include <wtsapi32.h>
 #include "vncOSVersion.h"
@@ -5200,6 +5201,20 @@ vncClientThread::run(void* arg)
 
 						// moved jdp 8/5/08 -- have to read whole packet to keep protocol in sync
 						if (!settings->getEnableFileTransfer() || !fUserOk) break;
+						// Resolve only when the Viewer explicitly requests a paste destination.
+						// The existing root validation below still applies to the resolved path.
+						if (fClientWantsUnicode && !strcmp(szDir, "::uvnc-explorer-v1::")) {
+							if (!m_client->m_keyboardenabled || !m_client->m_pointerenabled ||
+								!settings->getEnableRemoteInputs() ||
+								!FilePaste::ForegroundDirectory(szDir, sizeof(szDir) - 1)) {
+								rfbFileTransferMsg unavailable{};
+								unavailable.type = rfbFileTransfer;
+								unavailable.contentType = rfbDirPacket;
+								unavailable.contentParam = rfbADirInaccessible;
+								m_socket->SendExact((char*)&unavailable, sz_rfbFileTransferMsg, rfbFileTransfer);
+								break;
+							}
+						}
 						// sf@2004 - Shortcuts Case
 						// Todo: Cultures translation?
 						// The viewer sends shortcut names wrapped in rfbDirPrefix/rfbDirSuffix: "[ My Documents ]"
@@ -8243,6 +8258,7 @@ void vncClient::NotifyExtendedClipboardSupport()
 {
 	ExtendedClipboardDataMessage extendedDataMessage;
 	m_clipboard.settings.PrepareCapsPacket(extendedDataMessage);
+	extendedDataMessage.AddFlag(clipExplorerTarget);
 
 	rfbServerCutTextMsg msg;
 	memset(&msg, 0, sizeof(rfbServerCutTextMsg));

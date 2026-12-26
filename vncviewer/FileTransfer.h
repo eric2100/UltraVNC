@@ -13,6 +13,7 @@
 #define FILETRANSFER_H__
 #pragma once
 
+#include "ClipboardFiles.h"
 #include <list>
 #include <string>
 #include "common/ZipUnzip/MiniZipNG.h"
@@ -242,6 +243,17 @@ private:
 	bool rfbFileTransferOfferRequested;
 	char szRemoteFileNameRequested[MAX_PATH * 3];
 
+public:
+	bool pasteShortcut = false;
+	DWORD pasteKeySequence = 0;
+	FilePaste::Selection pasteSelection;
+	DWORD shortcutSequence = 0;
+	DWORD ignoreSequence = 0;
+	FilePaste::Selection directPaste;
+	wchar_t pasteDirectory[MAX_PATH] = {};
+	bool pasteTargetPending = false;
+	bool CanPasteDirectly(HWND dialog);
+	void PreparePaste(HWND dialog);
 };
 
 #endif // FILETRANSFER_H__

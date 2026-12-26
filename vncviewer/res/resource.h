@@ -716,6 +716,14 @@
 #define IDS_L98                         50411
 #define IDS_L99                         50412
 
+#define ID_CLIPBOARD_PASTE_FILES 50992
+#define ID_CLIPBOARD_ENABLE_FILES 50993
+#define IDS_PASTE_ENABLE 50488
+#define IDS_PASTE_NOW 50489
+#define IDS_PASTE_INVALID 50490
+#define IDS_PASTE_CHOOSE 50491
+#define IDS_PASTE_READY 50492
+#define IDS_PASTE_BUSY 50493
 // Next default values for new objects
 // 
 #ifdef APSTUDIO_INVOKED
