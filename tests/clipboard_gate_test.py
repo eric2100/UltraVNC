@@ -7,6 +7,8 @@ root = Path(__file__).resolve().parents[1]
 src = (root / 'vncviewer/FileTransfer.cpp').read_text('utf-8-sig')
 start = src.index('bool FileTransfer::CanPasteDirectly')
 method = src[start:src.index('\n}', start)+2]
+reset = src.index('void FileTransfer::ResetPasteSession()')
+method += '\n' + src[reset:src.index('\n}', reset)+2]
 fixture = r"""
 #include <windows.h>
 #include <commctrl.h>
@@ -22,7 +24,9 @@ struct Client { bool m_running=true; Options* m_opts; };
 struct FileTransfer {
     Client* m_pCC;
     bool pasteTargetPending=false, pasteShortcut=true, m_fFTAllowed=true, m_fFileCommandPending=false;
-    DWORD ignoreSequence=0;
+    DWORD ignoreSequence=0, pasteKeySequence=0, shortcutSequence=0;
+    FilePaste::Selection pasteSelection;
+    void ResetPasteSession();
     FilePaste::Selection directPaste;
     wchar_t pasteDirectory[MAX_PATH] = L"D:\\target\\";
     bool CanPasteDirectly(HWND);
@@ -68,6 +72,19 @@ int wmain() {
     SetDlgItemTextW(dlg,2,L"D:\\other\\"); assert(!test());
     SetDlgItemTextW(dlg,2,ft.pasteDirectory); assert(test());
     ListView_SetItemState(list,0,0,LVIS_SELECTED); assert(!test());
+    ListView_SetItemState(list,0,LVIS_SELECTED,LVIS_SELECTED);
+    assert(test());
+    ft.pasteKeySequence=ft.shortcutSequence=ft.ignoreSequence=123;
+    ft.pasteTargetPending=true;
+    ft.pasteSelection=ft.directPaste=copied;
+    ft.ResetPasteSession();
+    assert(!ft.pasteShortcut && !ft.pasteTargetPending && !ft.pasteDirectory[0]);
+    assert(!ft.pasteKeySequence && !ft.shortcutSequence && !ft.ignoreSequence);
+    assert(ft.pasteSelection.names.empty() && ft.directPaste.names.empty());
+    ft.pasteShortcut=true;
+    wcscpy_s(ft.pasteDirectory,L"D:\\target\\");
+    assert(!ft.CanPasteDirectly(dlg));
+    assert(test());
     DestroyWindow(dlg);
 }
 """

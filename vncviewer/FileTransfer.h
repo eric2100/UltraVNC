@@ -252,6 +252,7 @@ public:
 	FilePaste::Selection directPaste;
 	wchar_t pasteDirectory[MAX_PATH] = {};
 	bool pasteTargetPending = false;
+	void ResetPasteSession();
 	bool CanPasteDirectly(HWND dialog);
 	void PreparePaste(HWND dialog);
 };

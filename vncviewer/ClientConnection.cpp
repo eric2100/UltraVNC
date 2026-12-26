@@ -5174,6 +5174,12 @@ void ClientConnection::KillThread()
 void ClientConnection::SuspendThread()
 {
 	CancelClipboardRetry();
+	if (m_pFileTransfer)
+		m_pFileTransfer->ResetPasteSession();
+	{
+		omni_mutex_lock lock(m_clipMutex);
+		m_clipboard.settings.m_remoteCaps &= ~clipExplorerTarget;
+	}
 	ResetWheelInput();
 	m_bKillThread = true;
 	m_running = false;
@@ -5805,8 +5811,8 @@ inline void ClientConnection::ProcessKeyEvent(int virtKey, DWORD keyData)
         if (m_pFileTransfer->pasteKeySequence) {
             if (!down) {
                 if (m_pFileTransfer->pasteKeySequence == GetClipboardSequenceNumber()) {
-                    m_pFileTransfer->shortcutSequence = m_pFileTransfer->pasteKeySequence;
-                    PostMessage(m_hwndMain, WM_SYSCOMMAND, ID_CLIPBOARD_PASTE_FILES, 0);
+                    if (PostMessage(m_hwndMain, WM_SYSCOMMAND, ID_CLIPBOARD_PASTE_FILES, 0))
+                        m_pFileTransfer->shortcutSequence = m_pFileTransfer->pasteKeySequence;
                 }
                 m_pFileTransfer->pasteKeySequence = 0;
             }

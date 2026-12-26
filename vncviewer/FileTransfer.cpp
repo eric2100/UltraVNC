@@ -4792,6 +4792,18 @@ void FileTransfer::PreparePaste(HWND dialog)
 	m_pCC->WriteExact(target, sizeof(target) - 1);
 }
 
+// The same Viewer object survives an automatic reconnect. A new session
+// must opt in again and must never inherit a previous paste gesture.
+void FileTransfer::ResetPasteSession()
+{
+	pasteShortcut = false;
+	pasteKeySequence = shortcutSequence = ignoreSequence = 0;
+	pasteSelection = {};
+	directPaste = {};
+	pasteDirectory[0] = 0;
+	pasteTargetPending = false;
+}
+
 // Consume the gesture once. Never submit a changed selection, a stale
 // clipboard, a virtual folder or a path that the transfer UI would truncate.
 bool FileTransfer::CanPasteDirectly(HWND dialog)
