@@ -32,7 +32,9 @@ fixture = r'''
 #include <string>
 #include <vector>
 #include <stdexcept>
+#ifndef _WIN32_WINNT
 #define _WIN32_WINNT 0x0601
+#endif
 using HANDLE = void*; using HWND = void*; using LPVOID = void*;
 using DWORD = uint32_t; using SIZE_T = size_t; using BOOL = int;
 using CARD8=uint8_t; using CARD16=uint16_t; using CARD32=uint32_t;
@@ -221,7 +223,7 @@ int main(){
 fixture = fixture.replace("HELPER",helper).replace("HEADER",header).replace("DEFINES",defines).replace("SERVER",server).replace("VIEWER",viewer)
 with tempfile.TemporaryDirectory() as temp:
     folder=Path(temp); src=folder/"test.cpp"; src.write_text(fixture, encoding="utf-8")
-    compiler=os.environ.get("CXX") or shutil.which("g++") or shutil.which("cl")
+    compiler=os.environ.get("CXX") or (shutil.which("cl") if os.name=="nt" else None) or shutil.which("g++")
     if not compiler:
         raise SystemExit("C++17 compiler not found")
     target=folder/("test.exe" if os.name=="nt" else "test")
