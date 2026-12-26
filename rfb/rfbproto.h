@@ -1089,8 +1089,6 @@ typedef enum {
 	clipFormatMask	= 0x0000FFFF,
 
 	// reserved
-	// Private capability only, not a new clipboard format or payload.
-	clipExplorerTarget = 0x00010000,
 	clipReservedMask= 0x00FF0000,	// more than likely will be used for more formats, but may be used for more actions
 									// or remain unused for years to come.
 
@@ -1187,6 +1185,8 @@ typedef struct _rfbFileTransferMsg {
 #define rfbFileTransferSessionStart 15 // indicates a client has the File Transfer GUI open
 #define rfbFileTransferSessionEnd   16 // indicates a client has closed the File Transfer GUI.
 #define rfbFileTransferProtocolVersion 17 // indicates File Transfer Protocol version understood by sender. contentParam is version #
+#define rfbFileTransferCapabilities 18 // File transfer capability mask in size, no payload
+#define rfbFTCapExplorerTarget      0x00000001
 
 								// rfbDirContentRequest client Request - content params 
 #define rfbRDirContent			1 // Request a Server Directory contents

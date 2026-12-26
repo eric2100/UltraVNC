@@ -13,6 +13,8 @@ fixture = r"""
 #include <windows.h>
 #include <commctrl.h>
 #include <cassert>
+#include <atomic>
+#define rfbFTCapExplorerTarget 0x00000001
 #include "ClipboardFiles.h"
 #define IDC_CURR_LOCAL 1
 #define IDC_CURR_REMOTE 2
@@ -24,6 +26,7 @@ struct Client { bool m_running=true; Options* m_opts; };
 struct FileTransfer {
     Client* m_pCC;
     bool pasteTargetPending=false, pasteShortcut=true, m_fFTAllowed=true, m_fFileCommandPending=false;
+    std::atomic<unsigned> m_remoteFTCapabilities{rfbFTCapExplorerTarget};
     DWORD ignoreSequence=0, pasteKeySequence=0, shortcutSequence=0;
     FilePaste::Selection pasteSelection;
     void ResetPasteSession();
@@ -65,6 +68,7 @@ int wmain() {
     opts.m_ViewOnly=true; assert(!test()); opts.m_ViewOnly=false;
     opts.m_DisableClipboard=true; assert(!test()); opts.m_DisableClipboard=false;
     ft.m_fFTAllowed=false; assert(!test()); ft.m_fFTAllowed=true;
+    ft.m_remoteFTCapabilities=0; assert(!test()); ft.m_remoteFTCapabilities=rfbFTCapExplorerTarget;
     ft.pasteShortcut=false; assert(!test()); ft.pasteShortcut=true;
     ft.pasteTargetPending=true; assert(!test()); ft.pasteTargetPending=false;
     ft.ignoreSequence=123; assert(!test()); ft.ignoreSequence=0;
@@ -79,11 +83,13 @@ int wmain() {
     ft.pasteSelection=ft.directPaste=copied;
     ft.ResetPasteSession();
     assert(!ft.pasteShortcut && !ft.pasteTargetPending && !ft.pasteDirectory[0]);
-    assert(!ft.pasteKeySequence && !ft.shortcutSequence && !ft.ignoreSequence);
+    assert(!ft.pasteKeySequence && !ft.shortcutSequence && !ft.ignoreSequence && !ft.m_remoteFTCapabilities);
     assert(ft.pasteSelection.names.empty() && ft.directPaste.names.empty());
     ft.pasteShortcut=true;
     wcscpy_s(ft.pasteDirectory,L"D:\\target\\");
     assert(!ft.CanPasteDirectly(dlg));
+    assert(!test()); // a reconnect must negotiate capabilities again
+    ft.m_remoteFTCapabilities=rfbFTCapExplorerTarget;
     assert(test());
     DestroyWindow(dlg);
 }

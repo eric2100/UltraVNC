@@ -5204,9 +5204,19 @@ vncClientThread::run(void* arg)
 						// Resolve only when the Viewer explicitly requests a paste destination.
 						// The existing root validation below still applies to the resolved path.
 						if (fClientWantsUnicode && !strcmp(szDir, "::uvnc-explorer-v1::")) {
-							if (!m_client->m_keyboardenabled || !m_client->m_pointerenabled ||
-								!settings->getEnableRemoteInputs() ||
-								!FilePaste::ForegroundDirectory(szDir, sizeof(szDir) - 1)) {
+							const bool service = settings->RunningFromExternalService();
+							HANDLE user = service ? m_client->m_hPToken : NULL;
+							bool restored = true;
+							const bool resolved = m_client->m_fClientSupportsUnicode &&
+								m_client->m_keyboardenabled && m_client->m_pointerenabled &&
+								settings->getEnableRemoteInputs() &&
+								(!service || (settings->getFTUserImpersonation() && user)) &&
+								FilePaste::ResolveDirectory(user, szDir, sizeof(szDir), restored);
+							if (!restored || (service && resolved && !CheckFTDesktop(NULL, true))) {
+								m_client->cl_connected = false;
+								break;
+							}
+							if (!resolved) {
 								rfbFileTransferMsg unavailable{};
 								unavailable.type = rfbFileTransfer;
 								unavailable.contentType = rfbDirPacket;
@@ -8251,6 +8261,18 @@ void vncClient::SendFTProtocolMsg()
 	ft.contentParam = FT_PROTO_VERSION_4;
 	ft.size = Swap32IfLE(sz_rfbBlockSize);
 	m_socket->SendExact((char*)&ft, sz_rfbFileTransferMsg, rfbFileTransfer);
+
+	// Only peers that negotiate the UltraVNC FT protocol receive this header.
+	CARD32 caps = 0;
+	if (FilePaste::ExplorerTargetSupported && settings->getEnableFileTransfer() &&
+		m_keyboardenabled && m_pointerenabled && settings->getEnableRemoteInputs() &&
+		(!settings->RunningFromExternalService() || settings->getFTUserImpersonation()))
+		caps |= rfbFTCapExplorerTarget;
+	ft = {};
+	ft.type = rfbFileTransfer;
+	ft.contentType = rfbFileTransferCapabilities;
+	ft.size = Swap32IfLE(caps);
+	m_socket->SendExact((char*)&ft, sz_rfbFileTransferMsg, rfbFileTransfer);
 }
 
 // adzm - 2010-07 - Extended clipboard
@@ -8258,7 +8280,6 @@ void vncClient::NotifyExtendedClipboardSupport()
 {
 	ExtendedClipboardDataMessage extendedDataMessage;
 	m_clipboard.settings.PrepareCapsPacket(extendedDataMessage);
-	extendedDataMessage.AddFlag(clipExplorerTarget);
 
 	rfbServerCutTextMsg msg;
 	memset(&msg, 0, sizeof(rfbServerCutTextMsg));

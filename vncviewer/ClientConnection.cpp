@@ -5158,6 +5158,7 @@ void ClientConnection::Createdib()
 void ClientConnection::KillThread()
 {
 	CancelClipboardRetry();
+	if (m_pFileTransfer) m_pFileTransfer->m_remoteFTCapabilities = 0;
 	ResetWheelInput();
 	m_bKillThread = true;
 	m_running = false;
@@ -5182,10 +5183,6 @@ void ClientConnection::SuspendThread()
 	CancelClipboardRetry();
 	if (m_pFileTransfer)
 		m_pFileTransfer->ResetPasteSession();
-	{
-		omni_mutex_lock lock(m_clipMutex);
-		m_clipboard.settings.m_remoteCaps &= ~clipExplorerTarget;
-	}
 	ResetWheelInput();
 	m_bKillThread = true;
 	m_running = false;

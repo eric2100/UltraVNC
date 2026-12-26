@@ -14,6 +14,7 @@
 #pragma once
 
 #include "ClipboardFiles.h"
+#include <atomic>
 #include <list>
 #include <string>
 #include "common/ZipUnzip/MiniZipNG.h"
@@ -54,6 +55,11 @@ public:
 	FilesList::iterator m_iFile;
 	int					m_nFilesToTransfer;
 	int					m_nFilesTransfered;
+    int m_batchCompleted = 0;
+    int m_batchSkipped = 0;
+    void ShowBatchResult();
+    bool m_readNextLegacyPacket = false;
+    void ProcessOneFileTransferMsg();
 	bool				m_fFileCommandPending;
 	bool				m_fFileTransferRunning;
 	bool				m_fVisible;
@@ -244,6 +250,7 @@ private:
 	char szRemoteFileNameRequested[MAX_PATH * 3];
 
 public:
+	std::atomic<CARD32> m_remoteFTCapabilities{0};
 	bool pasteShortcut = false;
 	DWORD pasteKeySequence = 0;
 	FilePaste::Selection pasteSelection;
