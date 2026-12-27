@@ -144,6 +144,7 @@ public class UV47UI {
     [DllImport("user32")] static extern bool IsWindowEnabled(IntPtr h);
     [DllImport("user32")] static extern int GetDlgCtrlID(IntPtr h);
     [DllImport("user32",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder b,int max);
+    [DllImport("user32",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h,StringBuilder b,int max);
     [DllImport("user32",CharSet=CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h,uint m,IntPtr a,StringBuilder b,uint flags,uint ms,out IntPtr result);
     [DllImport("user32",SetLastError=true)] static extern bool PostMessage(IntPtr h,uint m,IntPtr a,IntPtr b);
     public IntPtr Handle;
@@ -161,7 +162,8 @@ public class UV47UI {
                 if(!cls.EndsWith("Button",StringComparison.OrdinalIgnoreCase))return true;
                 var text=new StringBuilder(240);
                 IntPtr result;
-                SendMessageTimeout(h,13,(IntPtr)240,text,2,250,out result);
+                if(GetWindowText(h,text,240)==0)
+                    SendMessageTimeout(h,13,(IntPtr)240,text,2,1000,out result);
                 list.Add(new UV47UI{Handle=h,Kind=cls,Id=GetDlgCtrlID(h),Caption=text.ToString().Replace("&","").Trim()});
                 return true;
             },IntPtr.Zero);
@@ -187,7 +189,7 @@ function Wait-Button47([string]$Pattern,[int]$Timeout=20,[int]$ControlId=0) {
         if ($wizard.HasExited) { throw "Wizard exited before $Pattern (exit $($wizard.ExitCode))" }
         Start-Sleep -Milliseconds 200
     } while ([datetime]::UtcNow -lt $until)
-    throw "Missing wizard control $Pattern. Found $($buttons.Caption -join ' / ')"
+    throw "Missing wizard control $Pattern. Found $(($buttons | ForEach-Object { $_.Kind + '#' + $_.Id + ' ' + $_.Caption }) -join ' / ')"
 }
 $oldPid=Assert-Running
 $oldHash=(Get-FileHash $binary).Hash
@@ -205,16 +207,16 @@ try {
         $children=@(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($wizard.Id)" | Where-Object Name -like '*.tmp' | Select-Object -ExpandProperty ProcessId)
         if ($children.Count) { $script:owners=[int[]](@($wizard.Id)+$children) }
         $visible=@(Get-TestButtons)
-        if ($visible.Count) { break }
+        if ($visible.Caption -match '遠端更新部署') { break }
         Start-Sleep -Milliseconds 300
     } while ($timer.Elapsed.TotalSeconds -lt 35 -and !$wizard.HasExited)
     Log47 "Setup UI owners=$($script:owners -join ',') controls=$($visible.Caption -join ' / ')"
-    if (!($visible.Caption -match '^遠端更新部署') -and ($visible.Caption -match '^下一步')) {
-        (Wait-Button47 '^下一步').Click()
-    }
-    (Wait-Button47 '^遠端更新部署').Click()
-    (Wait-Button47 '^開始更新').Click()
-    $yes=Wait-Button47 '^(是|Yes)' 20 6
+    # The first page is already the mode selector. Never click Next while
+    # its radio labels are still being populated.
+    Start-Sleep -Milliseconds 600
+    (Wait-Button47 '遠端更新部署').Click()
+    (Wait-Button47 '開始更新').Click()
+    $yes=Wait-Button47 '^(是|Yes)' 30 6
     if ($peer[0] -notin @(Get-PeerPorts)) { throw 'Original Viewer disconnected before confirmation' }
     $confirmed=[datetime]::UtcNow
     Log47 "Confirm real wizard update; old service PID=$oldPid, original loopback peer=$($peer[0]); no further clicks"
