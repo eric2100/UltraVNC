@@ -10,7 +10,6 @@ from hashlib import sha256
 import os
 from pathlib import Path
 import random
-import struct
 import subprocess
 import sys
 import tempfile
@@ -99,7 +98,7 @@ def explorer(path):
     def locate():
         for item in shell.Windows():
             try:
-                if Path(item.Document.Folder.Self.Path) != path:
+                if Path(item.Document.Folder.Self.Path).resolve() != path.resolve():
                     continue
                 hwnd = item.HWND
                 if gui.GetClassName(hwnd) in ("CabinetWClass", "ExploreWClass") and foreground(hwnd):
@@ -132,6 +131,9 @@ def server():
                 last = current
             files_only = {k:v for k,v in expected.items() if "/" not in k}
             if current == target(files_only) and not Path("paste-files.flag").exists():
+                if any((DEST / k).stat().st_size != n for k, n in (("本機 複製.txt", 117), ("binary data.bin", 2097152))):
+                    time.sleep(.12)
+                    continue
                 time.sleep(0.4)
                 verify(DEST, files_only)
                 record("PASS files pasted to foreground Explorer. Now waiting for folder.")
@@ -187,35 +189,11 @@ def menu(main):
     return state
 
 
-def clipboard_copy(source):
-    paths = [str(item) for item in sorted(source.iterdir())]
-    require(len(paths) in (1, 2), "Unexpected source items")
-    payload = ("\0".join(paths) + "\0\0").encode("utf-16le")
-    def acquire():
-        try:
-            clipboard.OpenClipboard()
-            return True
-        except Exception:
-            return False
-    wait("Cannot acquire clipboard on test runner", acquire, 10)
-    try:
-        clipboard.EmptyClipboard()
-        clipboard.SetClipboardData(wc.CF_HDROP, struct.pack("<IiiII", 20, 0, 0, 0, 1) + payload)
-        effect = clipboard.RegisterClipboardFormat("Preferred DropEffect")
-        clipboard.SetClipboardData(effect, struct.pack("<I", 1))
-        require(sorted(clipboard.GetClipboardData(wc.CF_HDROP)) == sorted(paths), "Incorrect CF_HDROP inventory")
-    finally:
-        clipboard.CloseClipboard()
-    return user.GetClipboardSequenceNumber()
 
 def copy_items(source, held):
     # Do not ask for clipboard data before the Viewer does. Explorer's
     # delayed format rendering may legitimately change the sequence number.
-    try:
-        shell, window, hwnd = explorer(source)
-    except Exception as exc:
-        record(f"Source Explorer unavailable ({type(exc).__name__}), using explicit CF_HDROP COPY")
-        return clipboard_copy(source)
+    shell, window, hwnd = explorer(source)
     held.append((shell, window, hwnd))
     wanted = set(source.iterdir())
     def matching(selected=False):

@@ -37,7 +37,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-          sparse-checkout: tests/zh-tw-live
+          sparse-checkout: |
+            tests/zh-tw-live
+            installer/zh-tw
       - name: Install Windows automation and encrypted test transport
         run: |
           python -V
@@ -47,6 +49,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./get.ps1
+      - name: Compile and verify a single installer for the pair
+        if: matrix.role == 'server'
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: ./pack.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: matrix.role == 'server'
+        with:
+          name: installer-${{ env.PAIR }}
+          path: tests/zh-tw-live/build/setupfile/UltraVNC-1.8.4.7-dev.2-x64-zh-TW-Enhanced-Setup.exe
+          if-no-files-found: error
+          retention-days: 7
       - name: Create a one-run peer identity
         run: python -u pair.py identity
       - name: Publish only the ephemeral public identity and relay address
@@ -72,6 +86,16 @@ jobs:
         with:
           name: public-${{ matrix.peer }}-${{ env.PAIR }}
           path: tests/zh-tw-live/peer
+      - name: Use the exact same installer on the Viewer
+        if: matrix.role == 'viewer'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: installer-${{ env.PAIR }}
+          path: tests/zh-tw-live/candidate
+      - name: Record installer checksum
+        run: |
+          if ($env:LAB_ROLE -eq 'viewer') { Copy-Item -LiteralPath 'candidate/UltraVNC-1.8.4.7-dev.2-x64-zh-TW-Enhanced-Setup.exe' -Destination setup.exe -Force }
+          Write-Host "Testing SHA256 $((Get-FileHash setup.exe).Hash)"
       - name: Remote deployment, bidirectional 90 MiB and Explorer Ctrl+V
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}

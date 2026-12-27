@@ -162,7 +162,7 @@ def receive():
                 print(f"WinVNC {name}: {len(files.intersection(manifest))}/{len(manifest)} files, "
                       f"elapsed={now()-started:.1f}s")
                 last_log = now()
-            if files == set(manifest):
+            if files == set(manifest) and all((dest / n).stat().st_size == s for n, (s, _) in manifest.items()):
                 break
             if now() - started > 2 * LIMIT + 300:
                 raise TimeoutError(f"Waiting for {name}, missing {sorted(set(manifest)-files)[:4]}")

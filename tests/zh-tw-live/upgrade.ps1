@@ -107,6 +107,7 @@ PortNumber=$Port
 QuerySetting=2
 InputsEnabled=1
 FileTransferEnabled=1
+FTUserImpersonation=1
 FileTransferRoot=$rootData
 FileTransferTimeout=120
 DisableTrayIcon=1
@@ -253,6 +254,7 @@ try {
         }
         if ($watch.Elapsed.TotalSeconds -gt 180) { throw 'Remote update did not reach READY in time' }
         if (!$stage -and $watch.Elapsed.TotalSeconds -gt 10 -and @((Get-TestButtons).Caption -match '返回安裝選項').Count) {
+            # Only observe the extracted, pinned script. The actual installer must start the update itself.
             throw 'Remote wizard could not start worker'
         }
         Start-Sleep -Milliseconds 150

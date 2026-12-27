@@ -13,11 +13,18 @@ if len(sys.argv)>1: assert full==sys.argv[1]
 d='installer/zh-tw/'
 iss=read(d+'UltraVNC-ZhTW.iss')
 label=full+' 非官方・流浪翰自製加強版'
-asset='UltraVNC-'+base+'-dev-x64-zh-TW-Enhanced-Setup'
+asset='UltraVNC-'+full+'-x64-zh-TW-Enhanced-Setup'
 assert 'OutputBaseFilename='+asset+'\n' in iss and asset+'.exe' in read(d+'Build.ps1')
+result=iss[iss.index('procedure ShowRemoteResult'):iss.index('procedure InitializeWizard')]
+assert re.search(r'if Succeeded then\s+begin\s+Log\([^\n]+\);\s+PostMessage\(RemoteResultButton.Handle, \$00F5, 0, 0\);',result)
+assert iss.count('PostMessage(RemoteResultButton.Handle') == 1
+actions=iss[iss.index('case ExitCode of'):iss.index('SelectedTasks: String')]
+assert actions.count(', True);') == 1 and actions.count(', False);') == 3
+assert re.search(r"0:\s*ShowRemoteResult\([^;]*'RemoteProgressReady'\), True\);",actions)
 assert 'AppName=UltraVNC '+label in iss and '遠端更新部署' in iss
 assert ("$installedTag = 'v"+full+"'") in read(d+'Update-Check.ps1')
 remote=read(d+'Remote-Update.ps1')
+assert '[Console]::OutputEncoding' not in remote, 'Setup can run without a console'
 assert "[version]'"+base+"'" in remote and full in remote
 for n in ('Changes-zh-TW','Changes','Info'):
     assert full in read(d+'text/'+n+'.txt'),n
