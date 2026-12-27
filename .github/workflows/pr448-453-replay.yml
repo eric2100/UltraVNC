@@ -1,0 +1,104 @@
+name: UltraVNC six PR replay validation
+on:
+  push:
+    branches: [qa/pr448-453-base082f771-20261227]
+permissions:
+  contents: read
+jobs:
+  windows:
+    if: github.repository == 'eric2100/UltraVNC'
+    runs-on: windows-2022
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: '448'
+            revision: 951202dd63820e1b09f6967c0af607e3b2e2e8f5
+            tree: b4d4cc4e4d33bafaa39c691e84fedb9d8d71c8ae
+          - variant: '449'
+            revision: cae4d0cf9231fe2e4833fd7ccdb2f05ba0825093
+            tree: ab5a0d3f22ae4d31664266b4d9c323cb2270e5b9
+          - variant: '450'
+            revision: b877fd2e7bda8173ac42e88fb1c76e02486baa12
+            tree: ee3cb867b107f3241e298dd6d9c0907a3739d5ce
+          - variant: '451'
+            revision: 204e35741c1a1bb157494fe2ecc40bda3064f33f
+            tree: bae69aaaafeafb7bddb83aff91b5236ceb31e821
+          - variant: '452'
+            revision: c8d58e8230be78b65b52a7b68d6372f20cdad5b1
+            tree: d6128bf9d1373616bdff56933df88940922ca5d5
+          - variant: '453'
+            revision: aa36242bc35408c67b70cb215ac07eec1c81974c
+            tree: daa64eff6c60dcba1c731ab8591d0bfa403ecd32
+          - variant: combined
+            revision: 951202dd63820e1b09f6967c0af607e3b2e2e8f5
+            tree: b4d4cc4e4d33bafaa39c691e84fedb9d8d71c8ae
+    name: PR ${{ matrix.variant }} Windows x64
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ matrix.revision }}
+          path: src
+          submodules: true
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact source tree and independent diff
+        shell: pwsh
+        working-directory: src
+        run: |
+          if ((git rev-parse HEAD) -ne '${{ matrix.revision }}') { throw 'Wrong commit' }
+          if ((git rev-parse 'HEAD^{tree}') -ne '${{ matrix.tree }}') { throw 'Wrong tree' }
+          if ('${{ matrix.variant }}' -eq 'combined') {
+            git -c user.name=QA -c user.email=qa@localhost merge --no-commit --no-ff cae4d0cf9231fe2e4833fd7ccdb2f05ba0825093
+            if ($LASTEXITCODE) { throw 'Merge conflict' }
+          }
+          git -c core.whitespace=cr-at-eol diff --check 082f771dc7ae7069db0d8f8063105b5d34d87469
+          if ($LASTEXITCODE) { throw 'Whitespace errors' }
+          git diff --stat 082f771dc7ae7069db0d8f8063105b5d34d87469
+      - name: Exercise actual native tests, clipboard and resource fallbacks
+        shell: cmd
+        working-directory: src
+        env:
+          PYTHONUTF8: '1'
+          CXX: cl
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cl /nologo /EHsc /std:c++17 tests\clipboard_files_test.cpp shell32.lib user32.lib || exit /b 1
+          clipboard_files_test.exe || exit /b 1
+          python tests\clipboard_gate_test.py || exit /b 1
+          python tests\explorer_target_test.py || exit /b 1
+          if exist tests\drop_window_test.py python tests\drop_window_test.py || exit /b 1
+          if exist tests\quick_panel_test.py python tests\quick_panel_test.py || exit /b 1
+          if exist tests\file_transfer_controls_test.cpp (
+            cl /nologo /EHsc /std:c++17 tests\file_transfer_controls_test.cpp user32.lib comctl32.lib gdi32.lib || exit /b 1
+            file_transfer_controls_test.exe || exit /b 1
+          )
+          if exist tests\viewer_text_test.py python tests\viewer_text_test.py || exit /b 1
+          if "${{ matrix.variant }}"=="450" python ..\qa\validate_text_450_453.py . 450 || exit /b 1
+          if "${{ matrix.variant }}"=="453" python ..\qa\validate_text_450_453.py . 453 || exit /b 1
+      - name: Build Release x64 Viewer and Traditional Chinese resources
+        if: matrix.variant != '450'
+        shell: cmd
+        working-directory: src
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          vcpkg integrate install || exit /b 1
+          set "ARGS=/nologo /m:2 /v:minimal /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:VcpkgTriplet=x64-windows-static"
+          msbuild vncviewer\vncviewer.sln %ARGS% || exit /b 1
+          cd translations\vncviewer\ChineseTW
+          rc /nologo /i ..\..\..\vncviewer\res /fo check.res vncviewer.rc || exit /b 1
+      - name: Build Release x64 Server and Traditional Chinese resources
+        if: matrix.variant == '450'
+        shell: cmd
+        working-directory: src
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          vcpkg integrate install || exit /b 1
+          set "ARGS=/nologo /m:2 /v:minimal /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:VcpkgTriplet=x64-windows-static"
+          msbuild winvnc\winvnc\winvnc.vcxproj %ARGS% /p:SolutionDir=%CD%\winvnc\ || exit /b 1
+          cd translations\winvnc\ChineseTW
+          rc /nologo /i ..\..\..\winvnc\winvnc /fo check.res winvnc.rc || exit /b 1
