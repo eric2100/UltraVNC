@@ -1,0 +1,75 @@
+name: UltraVNC x64 two Windows hosts
+run-name: UltraVNC 1.8.4.7 • two Windows hosts • ${{ github.event.head_commit.message }}
+on:
+  push:
+    branches: [qa/zh-tw-live-1847-windows]
+    paths:
+      - '.github/workflows/windows-live.yml'
+      - 'tests/zh-tw-live/**'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  windows:
+    if: github.repository == 'eric2100/UltraVNC' && github.ref == 'refs/heads/qa/zh-tw-live-1847-windows'
+    runs-on: windows-2022
+    timeout-minutes: 56
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: server
+            peer: viewer
+          - role: viewer
+            peer: server
+    defaults:
+      run:
+        working-directory: tests/zh-tw-live
+        shell: pwsh
+    env:
+      PYTHONUTF8: '1'
+      LAB_ROLE: ${{ matrix.role }}
+      PAIR: ${{ github.run_id }}-${{ github.run_attempt }}
+      VNC_PORT: '5900'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: tests/zh-tw-live
+      - name: Install Windows automation and encrypted test transport
+        run: |
+          python -V
+          python -m pip install --disable-pip-version-check --only-binary=:all: iroh==1.2.0 psutil==7.0.0 pywin32 pywinauto==0.6.9
+          if ($LASTEXITCODE) {throw "Dependencies"}
+      - name: Create a one-run peer identity
+        run: python -u pair.py identity
+      - name: Publish only the ephemeral public identity and relay address
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: public-${{ matrix.role }}-${{ env.PAIR }}
+          path: tests/zh-tw-live/public.txt
+          if-no-files-found: error
+          retention-days: 1
+      - name: Verify released installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./get.ps1
+      - name: Wait for the other Windows runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED: public-${{ matrix.peer }}-${{ env.PAIR }}
+        run: |
+          for ($attempt=0; $attempt -lt 75; $attempt++) {
+            $items=gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID/artifacts" --jq '.artifacts[].name'
+            if ($items -contains $env:EXPECTED) { exit 0 }
+            Start-Sleep -Seconds 4
+          }
+          throw "Peer did not start"
+      - name: Pin the other runner's identity from this run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: public-${{ matrix.peer }}-${{ env.PAIR }}
+          path: tests/zh-tw-live/peer
+      - name: Check authenticated two-runner transport
+        run: python -u pair.py probe
+
