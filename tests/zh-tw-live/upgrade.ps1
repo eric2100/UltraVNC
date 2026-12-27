@@ -1,7 +1,7 @@
 # Runs only on disposable GitHub-hosted Windows test machines. Requires PowerShell 7.
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('Provision','Upgrade','Cleanup')][string]$Phase,
+    [Parameter(Mandatory)][ValidateSet('Provision','Upgrade','Cleanup','Inspect')][string]$Phase,
     [ValidateRange(1024,65535)][int]$Port=5900,
     [string]$OldSetup='.\setup-old.exe',
     [string]$Setup='.\setup.exe'
@@ -54,6 +54,11 @@ function Read-Settings {
     $result
 }
 
+if ($Phase -eq 'Inspect') {
+    $null=Assert-Running
+    if (!(Test-Listener) -or (Get-Version47 $binary) -ne '1.8.4.7') { throw 'New WinVNC is unavailable' }
+    return
+}
 if ($Phase -eq 'Cleanup') {
     $svc=Get-ServerService
     if ($svc -and $svc.PathName.ToLowerInvariant().Contains($binary.ToLowerInvariant())) {
@@ -216,7 +221,10 @@ try {
     Start-Sleep -Milliseconds 600
     (Wait-Button47 '遠端更新部署').Click()
     (Wait-Button47 '開始更新').Click()
-    $yes=Wait-Button47 '^(是|Yes)' 30 6
+    # Inno themes use TNewButton with a runtime control ID, not IDYES.
+    # Require the actual bilingual confirmation pair on this wizard only.
+    $null=Wait-Button47 '^(否|No)(\s*\(N\))?$' 30
+    $yes=Wait-Button47 '^(是|Yes)(\s*\(Y\))?$' 30
     if ($peer[0] -notin @(Get-PeerPorts)) { throw 'Original Viewer disconnected before confirmation' }
     $confirmed=[datetime]::UtcNow
     Log47 "Confirm real wizard update; old service PID=$oldPid, original loopback peer=$($peer[0]); no further clicks"
