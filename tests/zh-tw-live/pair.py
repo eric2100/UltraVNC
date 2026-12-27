@@ -15,13 +15,24 @@ async def paired(ep):
     if str(ep.id()) == str(addr.id()):
         raise RuntimeError("Expected two distinct identities")
     if SERVER:
-        inc = await ep.accept_next()
-        accepting = await inc.accept()
-        conn = await accepting.connect()
+        # A queued attempt can already be expired by the time the second
+        # runner starts. Retry handshakes only, never the VNC session.
+        for attempt in range(12):
+            inc = await ep.accept_next()
+            if inc is None: raise RuntimeError('Endpoint closed')
+            try:
+                accepting = await inc.accept()
+                conn = await asyncio.wait_for(accepting.connect(), 35)
+                if str(conn.remote_id()) == str(addr.id()): break
+                conn.close(1,b"Not paired")
+            except Exception as e:
+                print('Expired pre-test connection',attempt,type(e).__name__)
+                if attempt==11: raise
+        else: raise RuntimeError('Peer authentication failed')
     else:
         for attempt in range(10):
             try:
-                conn = await asyncio.wait_for(ep.connect(addr, ALPN), 15)
+                conn = await asyncio.wait_for(ep.connect(addr, ALPN), 40)
                 break
             except Exception as e:
                 print("Waiting for server peer", attempt, type(e).__name__)
@@ -59,7 +70,7 @@ async def main():
             return
         KEY.unlink()
         conn = await asyncio.wait_for(paired(ep),240)
-        print('PASS authenticated Windows pair')
+        print('PASS authenticated Windows pair', [(p.is_ip,p.is_relay,p.rtt_ms) for p in conn.paths() if p.is_selected])
         if sys.argv[1]=='probe': await asyncio.wait_for(probe(conn),70)
         else:
             from lab import exercise

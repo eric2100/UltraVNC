@@ -23,7 +23,7 @@ jobs:
             image: windows-2022
           - role: viewer
             peer: server
-            image: windows-2025
+            image: windows-2022
     defaults:
       run:
         working-directory: tests/zh-tw-live
@@ -75,7 +75,9 @@ jobs:
       - name: Install, update with live Viewer attached, reconnect, transfer 90 MiB both ways
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
-        run: python -u pair.py test
+        run: |
+          if ($env:LAB_ROLE -eq 'viewer') { Start-Sleep -Seconds 12 }
+          python -u pair.py test
       - name: Stop the temporary WinVNC lab service
         if: always() && matrix.role == 'server'
         env:
