@@ -9475,11 +9475,10 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 							return 0;
 						}
 						FilePaste::Selection copied;
-						if (!(drop.value ? FilePaste::ParseDrop(drop.value, copied) : FilePaste::Read(hwnd, copied))) {
+						if (!(drop.value ? FilePaste::ParseDrop(drop.value, copied) : FilePaste::Read(hwnd, copied, sequence))) {
 							MessageBoxW(hwnd, FilePaste::Label(m_hInstResDLL, IDS_PASTE_INVALID, L"Copy files from one local folder first.").c_str(), L"UltraVNC", MB_ICONWARNING);
 							return 0;
 						}
-						if (sequence && copied.sequence != sequence) return 0;
 						if (drop.value) {
 							copied.dropped = true;
 							DragFinish(drop.value);

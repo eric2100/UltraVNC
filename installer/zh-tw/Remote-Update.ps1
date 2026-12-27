@@ -6,7 +6,8 @@
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+# Both Setup and Task Scheduler can run without a console. The job and
+# phase markers use ASCII, so no console code-page change is necessary.
 # Use Windows PowerShell modules even if Setup inherited a PowerShell 7 environment.
 $env:PSModulePath = [IO.Path]::Combine($PSHOME, 'Modules')
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -243,7 +244,7 @@ function Install-RemoteUpdate {
         Write-Host '檔案更新完成，正在啟動 UltraVNC 服務。'
         $service.Start()
         Confirm-UpdateService $target $expectedPorts
-        Write-Host "已更新至 1.8.4.7-dev.1，服務正在執行。備份：$backup"
+        Write-Host "已更新至 1.8.4.7-dev.2，服務正在執行。備份：$backup"
     } catch {
         $updateError = $_
         if ($restartService) {

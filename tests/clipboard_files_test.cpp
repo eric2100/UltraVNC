@@ -2,8 +2,35 @@
 // cl /EHsc /std:c++17 clipboard_files_test.cpp shell32.lib user32.lib
 #include <windows.h>
 #include <shlobj.h>
-#include "../vncviewer/ClipboardFiles.h"
 #include <cassert>
+#include <oleidl.h>
+
+namespace mock {
+    bool opened = false, changeOwner = false;
+    DWORD sequence = 10;
+    HWND owner = (HWND)1;
+    HDROP files = nullptr;
+    BOOL open(HWND) { assert(!opened); return opened = true; }
+    BOOL close() { assert(opened); opened = false; return TRUE; }
+    HANDLE get(UINT format) {
+        assert(opened);
+        if (format != CF_HDROP) return nullptr;
+        ++sequence; // Delayed rendering by Explorer.
+        if (changeOwner) owner = (HWND)2;
+        return files;
+    }
+}
+#define OpenClipboard mock::open
+#define CloseClipboard mock::close
+#define GetClipboardOwner() mock::owner
+#define GetClipboardSequenceNumber() mock::sequence
+#define GetClipboardData mock::get
+#include "../vncviewer/ClipboardFiles.h"
+#undef OpenClipboard
+#undef CloseClipboard
+#undef GetClipboardOwner
+#undef GetClipboardSequenceNumber
+#undef GetClipboardData
 #include <cstdio>
 #include <vector>
 
@@ -25,6 +52,21 @@ static bool parse(const std::vector<std::wstring>& paths, FilePaste::Selection& 
     memcpy(block + 1, names.data(), names.size()*sizeof(wchar_t));
     GlobalUnlock(memory);
     bool ok = FilePaste::ParseDrop(static_cast<HDROP>(memory), selection);
+    if (ok && mock::sequence == 10) {
+        FilePaste::Selection rendered;
+        mock::files = static_cast<HDROP>(memory);
+        assert(!FilePaste::Read(nullptr, rendered, 9));
+        assert(!mock::opened && mock::sequence == 10);
+        assert(FilePaste::Read(nullptr, rendered, 10));
+        assert(!mock::opened && rendered.current() && rendered.sequence == 11);
+        assert(rendered.names == selection.names);
+        ++mock::sequence;
+        assert(!rendered.current());
+        mock::changeOwner = true;
+        assert(!FilePaste::Read(nullptr, rendered, 12));
+        assert(!mock::opened);
+        mock::files = nullptr;
+    }
     GlobalFree(memory);
     return ok;
 }

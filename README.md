@@ -1,4 +1,4 @@
-# UltraVNC 1.8.4.7-dev.1 非官方・流浪翰自製加強版
+# UltraVNC 1.8.4.7-dev.2 非官方・流浪翰自製加強版
 
 這是 [UltraVNC](https://github.com/ultravnc/UltraVNC) 的臺灣繁體中文社群 fork，由流浪翰維護。本版以官方 feature/VeNCryptTLS 的 082f771d 為基底，整合 #448 至 #453 的功能與修正，內含 noVNC 01886846。
 
@@ -10,7 +10,7 @@
 - Viewer 與 Server、連線及憑證警告、伺服器設定、權杖管理員及遠端工作階段選擇的繁中介面。
 - 繁中 WebViewer、中繼器管理頁面及命令列工具。
 - SecureVNCPlugin 設定視窗由 Server 套用翻譯，建置時沿用官方簽章外掛。
-- 單一 x64 Inno Setup 提供一般安裝與遠端更新，介面依 Windows 設定切換淺色與深色。在被控端選擇「遠端更新部署」後，Windows 工作排程器會在背景完成更新。VNC 連線會在服務重啟時暫時中斷，之後可用原設定重新連線。更新失敗時會嘗試還原舊檔並重新啟動服務。更新結果記錄在安裝目錄的 `update-backup-*` 資料夾內的 `update.log`。如果還沒建立備份目錄便失敗，請查看 `%ProgramData%\UltraVNC-RemoteUpdate-*` 內的同名記錄。
+- 單一 x64 Inno Setup 提供一般安裝與遠端更新，介面依 Windows 設定切換淺色與深色。在被控端選擇「遠端更新部署」後，Windows 工作排程器會在背景完成更新。VNC 連線會在服務重啟時暫時中斷，確認服務恢復後安裝視窗會自動關閉，之後可用原設定重新連線。若更新失敗或逾時，視窗會保留提示。更新失敗時會嘗試還原舊檔並重新啟動服務。更新結果記錄在安裝目錄的 `update-backup-*` 資料夾內的 `update.log`。如果還沒建立備份目錄便失敗，請查看 `%ProgramData%\UltraVNC-RemoteUpdate-*` 內的同名記錄。
 - 伺服器通知區選單可檢查此 fork 的 [GitHub Releases](https://github.com/eric2100/UltraVNC/releases)。預設每天檢查一次，發現新版時詢問是否下載。安裝程式會比對 GitHub 提供的 SHA-256，並在安裝前取得使用者確認。可從「自動更新設定」停用每日檢查。
 - 遠端相容性仍在測試，包含曾出現通過密碼驗證後逾時的情況。
 
@@ -26,7 +26,9 @@ Set-Location UltraVNC
 
 將 `innounp.exe` 加入 PATH，或使用 `-InnoUnpacker` 指定完整路徑。Inno Setup 若安裝在其他目錄，以 `-InnoCompiler` 指定 `ISCC.exe`。也可用 `-Dependencies` 指向既有的 vcpkg `x64-windows-static` 目錄。安裝程式預設輸出至 `out/zh-tw/`。建置使用固定的上游 noVNC 子模組，再套用本分支的 noVNC 修正。 [安裝與建置原始碼](installer/zh-tw/)
 
-發布可供自動更新的開發版時，先更新 `installer/zh-tw/Update-Check.ps1` 的 `$installedTag`，例如 `v1.8.4.7-dev.1`。建置後以相同標籤建立 GitHub 預發行版本，並上傳原檔名的 x64 Inno Setup 安裝程式。更新器只選用較新的標籤及含 SHA-256 雜湊的完整套件。
+發布可供自動更新的開發版時，請讓版本尾碼、安裝程式檔名與更新器的標籤一致。例如標籤為 `v1.8.4.7-dev.2` 時，請上傳單一安裝檔 `UltraVNC-1.8.4.7-dev.2-x64-zh-TW-Enhanced-Setup.exe`。更新器會核對版本、下載網址、檔案大小與 SHA-256。
+
+從 1.8.4.7-dev.1 或更早的已發行版本升級時，舊版檢查器只認得未標示開發版次的檔名。請先到 [GitHub Releases](https://github.com/eric2100/UltraVNC/releases) 手動下載新版安裝程式，安裝完成後即可使用新版檢查器。
 
 ## 授權
 

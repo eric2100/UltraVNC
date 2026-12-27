@@ -14,10 +14,10 @@
 
 
 [Setup]
-AppName=UltraVNC 1.8.4.7-dev.1 非官方・流浪翰自製加強版
+AppName=UltraVNC 1.8.4.7-dev.2 非官方・流浪翰自製加強版
 AppVersion={#MyAppVersion}
 VersionInfoVersion={#MyAppVersion}
-AppVerName=UltraVNC 1.8.4.7-dev.1 非官方・流浪翰自製加強版
+AppVerName=UltraVNC 1.8.4.7-dev.2 非官方・流浪翰自製加強版
 
 
 AppPublisher=流浪翰
@@ -38,7 +38,7 @@ AppID={#MyAppID}
 UninstallRestartComputer=false
 DirExistsWarning=no
 OutputDir=setupfile
-OutputBaseFilename=UltraVNC-1.8.4.7-dev-x64-zh-TW-Enhanced-Setup
+OutputBaseFilename=UltraVNC-1.8.4.7-dev.2-x64-zh-TW-Enhanced-Setup
 SetupLogging=yes
 UserInfoPage=false
 ShowLanguageDialog=yes
@@ -48,7 +48,7 @@ AllowUNCPath=false
 Compression=lzma/Ultra
 AlwaysRestart=false
 CloseApplications=yes
-VersionInfoDescription=UltraVNC 1.8.4.7-dev.1 非官方・流浪翰自製加強版
+VersionInfoDescription=UltraVNC 1.8.4.7-dev.2 非官方・流浪翰自製加強版
 WizardStyle=modern dynamic windows11 hidebevels
 WizardSizePercent=140,128
 WizardResizable=no
@@ -99,11 +99,11 @@ zhtw.ListenShortcut=UltraVNC 檢視器（監聽模式）
 en.ListenShortcut=UltraVNC Viewer (Listen Mode)
 zhtw.ListenEncryptShortcut=UltraVNC 檢視器（加密監聽模式）
 en.ListenEncryptShortcut=UltraVNC Viewer (Listen Mode Encrypt)
-zhtw.SetupEdition=非官方・流浪翰自製加強版　1.8.4.7-dev.1 x64
-en.SetupEdition=Unofficial Traditional Chinese Edition by 流浪翰  •  1.8.4.7-dev.1 x64
-de.SetupEdition=Inoffizielle chinesische Ausgabe von 流浪翰  •  1.8.4.7-dev.1 x64
-fr.SetupEdition=Édition chinoise non officielle de 流浪翰  •  1.8.4.7-dev.1 x64
-it.SetupEdition=Edizione cinese non ufficiale di 流浪翰  •  1.8.4.7-dev.1 x64
+zhtw.SetupEdition=非官方・流浪翰自製加強版　1.8.4.7-dev.2 x64
+en.SetupEdition=Unofficial Traditional Chinese Edition by 流浪翰  •  1.8.4.7-dev.2 x64
+de.SetupEdition=Inoffizielle chinesische Ausgabe von 流浪翰  •  1.8.4.7-dev.2 x64
+fr.SetupEdition=Édition chinoise non officielle de 流浪翰  •  1.8.4.7-dev.2 x64
+it.SetupEdition=Edizione cinese non ufficiale di 流浪翰  •  1.8.4.7-dev.2 x64
 zhtw.InstallModeTitle=選擇安裝方式
 en.InstallModeTitle=Choose how to install
 de.InstallModeTitle=Installationsart wählen
@@ -129,8 +129,8 @@ en.RemoteDeployDescription=Update the existing UltraVNC service on this PC and k
 de.RemoteDeployDescription=Den vorhandenen UltraVNC-Dienst auf diesem PC aktualisieren und seine Einstellungen behalten.
 fr.RemoteDeployDescription=Mettre à jour le service UltraVNC installé sur ce PC et conserver ses réglages.
 it.RemoteDeployDescription=Aggiorna il servizio UltraVNC esistente su questo PC e mantieni le impostazioni.
-zhtw.RemoteDeployReconnect=更新期間 VNC 會短暫斷線，服務重啟後即可重新連線。
-en.RemoteDeployReconnect=VNC will briefly disconnect. Reconnect once the service restarts.
+zhtw.RemoteDeployReconnect=更新時 VNC 會暫時斷線。服務恢復後，安裝程式會自動關閉，請用原本的位址重新連線。
+en.RemoteDeployReconnect=VNC will disconnect briefly. Setup closes automatically when the service is ready. Reconnect using the same address.
 de.RemoteDeployReconnect=Die VNC-Verbindung wird kurz getrennt. Stellen Sie sie nach dem Neustart des Dienstes wieder her.
 fr.RemoteDeployReconnect=La connexion VNC sera brièvement interrompue. Reconnectez-vous après le redémarrage du service.
 it.RemoteDeployReconnect=La connessione VNC si interromperà per breve tempo. Riconnettiti dopo il riavvio del servizio.
@@ -647,6 +647,13 @@ begin
     WizardForm.CancelButton.Top, ButtonWidth, WizardForm.CancelButton.Height);
   RemoteResultButton.Show;
   WizardForm.ActiveControl := RemoteResultButton;
+  // Only the READY result can finish unattended. Queue the existing Finish
+  // handler after NextButtonClick returns, without affecting other windows.
+  if Succeeded then
+  begin
+    Log('Remote update READY. Closing the completed wizard.');
+    PostMessage(RemoteResultButton.Handle, $00F5, 0, 0);  // BM_CLICK
+  end;
 end;
 
 procedure InitializeWizard();

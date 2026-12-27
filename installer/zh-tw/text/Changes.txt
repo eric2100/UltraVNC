@@ -1,4 +1,10 @@
-﻿UltraVNC 1.8.4.7-dev.1 - Unofficial Traditional Chinese edition
+﻿UltraVNC 1.8.4.7-dev.2 - Unofficial Traditional Chinese edition
+
+The compact progress panel no longer requests permission on every refresh. This could interrupt direct file pastes and drag-and-drop transfers.
+
+Remote update now closes the wizard automatically only after the service is ready. Failures and timeouts remain visible.
+
+Setup filenames now include the development revision. Download this upgrade manually if your installed checker only recognizes the old filename.
 
 Explorer file drops, compact direct paste progress, faster batch selection,
 translated Viewer and Server prompts and certificate diagnostics.

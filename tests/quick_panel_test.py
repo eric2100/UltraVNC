@@ -10,6 +10,7 @@ code=r'''
 #include <windows.h>
 #include <commctrl.h>
 #include <cassert>
+#include <cstdio>
 #include <atomic>
 #include "ClipboardFiles.h"
 #define IDC_PROGRESS 12
@@ -18,9 +19,16 @@ code=r'''
 void FTListViewClear(HWND) {}
 #define IDS_QUICK_DETAILS 50495
 HINSTANCE m_hInstResDLL=GetModuleHandle(nullptr);
-struct Client {HWND m_hwndMain=nullptr;};
+struct Client {
+ HWND m_hwndMain=nullptr;
+ int keepAlives=0;
+ void SendKeepAlive(bool, bool){++keepAlives;}
+};
 struct FileTransfer {
  Client client;
+ int m_timer=0, requests=0;
+ bool m_fFileCommandPending=false;
+ void RequestPermission(){++requests;}
  Client* m_pCC=&client;
  HWND hWnd=nullptr;
  bool m_fVisible=true;
@@ -33,7 +41,8 @@ DEFS
 static int pass=0;
 static INT_PTR CALLBACK proc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam){
  auto _this=reinterpret_cast<FileTransfer*>(GetWindowLongPtr(hWnd,DWLP_USER));
- switch(uMsg){
+ // Route only the two fixture timers away from the real WM_TIMER handler.
+ switch(uMsg==WM_TIMER && (wParam==55 || wParam==56) ? WM_APP+100 : uMsg){
  case WM_INITDIALOG:
   _this=(FileTransfer*)lParam;
   SetWindowLongPtr(hWnd,DWLP_USER,lParam);
@@ -41,10 +50,24 @@ static INT_PTR CALLBACK proc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
   CreateWindowW(PROGRESS_CLASSW,L"",WS_CHILD,0,0,100,20,hWnd,(HMENU)IDC_PROGRESS,nullptr,nullptr);
   _this->BeginQuickTransfer();
   assert(_this->quickPanel);
+  _this->m_timer=(int)SetTimer(hWnd,3333,60000,nullptr);
+  assert(_this->m_timer==3333);
+  SendMessage(hWnd,WM_TIMER,QuickTick,0);
+  if (_this->requests || _this->m_fFileCommandPending || _this->m_timer!=3333) {
+   std::fprintf(stderr,"unexpected permission request on quick progress tick\n");
+   ExitProcess(2);
+  }
+  SendMessage(hWnd,WM_TIMER,3333,0);
+  assert(_this->requests==1 && _this->m_fFileCommandPending && !_this->m_timer);
+  _this->m_fFileCommandPending=false;
+  SendMessage(hWnd,WM_TIMER,3333,0); // already queued when KillTimer ran
+  SendMessage(hWnd,WM_TIMER,9999,0);
+  SendMessage(hWnd,WM_TIMER,100,0);
+  assert(_this->client.keepAlives==1 && _this->requests==1 && !_this->m_fFileCommandPending);
   SetTimer(hWnd,55,250,nullptr);
   return TRUE;
  HANDLERS
- case WM_TIMER:
+ case WM_APP+100:
   if(wParam==55){
    KillTimer(hWnd,55);
    assert(!IsWindowVisible(hWnd));
@@ -54,18 +77,20 @@ static INT_PTR CALLBACK proc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
    _this->quickFile=2;
    _this->waitingForTarget=false;
    SendDlgItemMessage(hWnd,IDC_PROGRESS,PBM_SETPOS,47,0);
-   _this->UpdateQuickPanel();
+   SendMessage(hWnd,WM_TIMER,QuickTick,0);
    assert(SendDlgItemMessage(_this->quickPanel,1,PBM_GETPOS,0,0)==47);
    if(pass==0)PostMessage(hWnd, QuickDone,0,0);
    else {
     if(pass==1) SendMessage(_this->quickPanel,WM_LBUTTONUP,0,0);
-    if(pass==2){_this->waitingForTarget=true;_this->m_nFilesToTransfer=0;_this->quickStart=GetTickCount()-21000;_this->UpdateQuickPanel();}
-    if(pass==3){_this->quickRefresh=true;_this->quickRefreshStart=GetTickCount()-21000;_this->UpdateQuickPanel();}
+    if(pass==2){_this->waitingForTarget=true;_this->m_nFilesToTransfer=0;_this->quickStart=GetTickCount()-21000;SendMessage(hWnd,WM_TIMER,QuickTick,0);}
+    if(pass==3){_this->quickRefresh=true;_this->quickRefreshStart=GetTickCount()-21000;SendMessage(hWnd,WM_TIMER,QuickTick,0);}
     SetTimer(hWnd,56,150,nullptr);
    }
   }
   if(wParam==56){
    assert(IsWindowVisible(hWnd)&&!_this->quickPanel);
+   SendMessage(hWnd,WM_TIMER,QuickTick,0); // stale tick after closing the panel
+   assert(_this->requests==1 && !_this->m_fFileCommandPending);
    EndDialog(hWnd,1);
   }
   return TRUE;
@@ -82,13 +107,15 @@ int main(){
  for(pass=0;pass<4;pass++){
   FileTransfer ft;
   assert(DialogBoxIndirectParamW(m_hInstResDLL,&dlg.d,nullptr,proc,(LPARAM)&ft)==1);
+  assert(ft.requests==1 && !ft.m_fFileCommandPending && ft.client.keepAlives==1);
+  assert(!ft.quickActive && !ft.quickPanel);
  }
 }
 '''
 h=(root/'vncviewer/FileTransfer.h').read_text('utf8')
-code=code.replace('MEMBERS',h[h.index('HWND quickPanel'):h.index('bool CanPasteDirectly')]).replace('DEFS',block('namespace {\nconstexpr UINT QuickDetails','void FileTransfer::ShowFileTransferWindow')+block('void FileTransfer::BeginQuickTransfer()', 'int FileTransfer::DoDialog()')).replace('HANDLERS',block('case WM_WINDOWPOSCHANGING:', 'case WM_TIMER:'))
+code=code.replace('MEMBERS',h[h.index('HWND quickPanel'):h.index('bool CanPasteDirectly')]).replace('DEFS',block('namespace {\nconstexpr UINT QuickDetails','void FileTransfer::ShowFileTransferWindow')+block('void FileTransfer::BeginQuickTransfer()', 'int FileTransfer::DoDialog()')).replace('HANDLERS',block('case WM_WINDOWPOSCHANGING:', 'case WM_INITDIALOG:'))
 with tempfile.TemporaryDirectory() as d:
  Path(d,'quick.cpp').write_text(code,encoding='utf8')
  subprocess.run(['cl','/nologo','/EHsc','/std:c++17','/utf-8','/I'+str(root/'vncviewer'),'quick.cpp','comctl32.lib','user32.lib','gdi32.lib'],cwd=d,check=True)
  subprocess.run([str(Path(d,'quick.exe'))],cwd=d,check=True,timeout=10)
- print('PASS hidden dialog, visible progress, completion and click to expand')
+ print('PASS one permission request, isolated progress and keepalive timers, completion, details and timeout')

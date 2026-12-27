@@ -57,10 +57,14 @@ inline bool IsCopyEffect(DWORD value)
     return (value & DROPEFFECT_COPY) && !(value & DROPEFFECT_MOVE);
 }
 
-inline bool Read(HWND owner, Selection& result)
+inline bool Read(HWND owner, Selection& result, DWORD expectedSequence)
 {
     if (!OpenClipboard(owner)) return false;
     struct Guard { ~Guard() { CloseClipboard(); } } close;
+    // Explorer may render the data on demand. Match the shortcut while
+    // holding the clipboard, before asking its owner to render any format.
+    if (expectedSequence && expectedSequence != GetClipboardSequenceNumber()) return false;
+    const HWND source = GetClipboardOwner();
     HANDLE effect = GetClipboardData(RegisterClipboardFormatW(L"Preferred DropEffect"));
     if (effect) {
         const DWORD* value = static_cast<const DWORD*>(GlobalLock(effect));
@@ -71,6 +75,8 @@ inline bool Read(HWND owner, Selection& result)
     }
     HDROP drop = static_cast<HDROP>(GetClipboardData(CF_HDROP));
     if (!drop || !ParseDrop(drop, result)) return false;
+    if (GetClipboardOwner() != source) return false;
+    // Keep the post-render sequence for all later selection and send checks.
     result.sequence = GetClipboardSequenceNumber();
     return result.sequence != 0;
 }

@@ -5118,23 +5118,25 @@ BOOL CALLBACK FileTransfer::FileTransferDlgProc(  HWND hWnd,  UINT uMsg,  WPARAM
 		}
 		return TRUE;
 	case WM_TIMER:
-		{
-			// We have to wait for NetBuf flush
-			// !!!: Not necessary anymore - Pb solved on server side.
-			// DWORD lTime = timeGetTime();
-			// DWORD lLastTime = _this->m_pCC->m_lLastRfbRead;
-			// DWORD lDelta = abs(timeGetTime() - _this->m_pCC->m_lLastRfbRead);
-			if (true && wParam != 100/*meGetTime() - _this->m_pCC->m_lLastRfbRead) > 1000 */)
-			{
-				_this->m_fFileCommandPending = true;
-				_this->RequestPermission();
-				if (KillTimer(hWnd, _this->m_timer))
-					_this->m_timer = 0;
-			}
-			else
-				_this->m_pCC->SendKeepAlive(false, true);
-		break;
+		if (!_this) return FALSE;
+		if (wParam == QuickTick) {
+			_this->UpdateQuickPanel();
+			return TRUE;
 		}
+		if (wParam == 100) {
+			_this->m_pCC->SendKeepAlive(false, true);
+			return TRUE;
+		}
+		// RequestPermission sends rfbAbortFileTransfer for legacy peers.
+		// Consume the one-shot timer before sending, even if a tick was queued.
+		if (_this->m_timer && wParam == static_cast<UINT_PTR>(_this->m_timer)) {
+			KillTimer(hWnd, _this->m_timer);
+			_this->m_timer = 0;
+			_this->m_fFileCommandPending = true;
+			_this->RequestPermission();
+			return TRUE;
+		}
+		return FALSE;
 
 	case WM_INITDIALOG:
 		{
