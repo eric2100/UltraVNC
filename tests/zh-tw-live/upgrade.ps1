@@ -155,16 +155,16 @@ public class UV47UI {
     public IntPtr Handle;
     public string Kind,Caption;
     public int Id;
-    public static List<UV47UI> Buttons(int[] owners) {
+    public static List<UV47UI> Buttons(int[] owners,bool all=false) {
         var list=new List<UV47UI>();
         EnumWindows((w,_p)=>{
             int id; GetWindowThreadProcessId(w,out id);
             if(Array.IndexOf(owners,id)<0 || !IsWindowVisible(w))return true;
             EnumChildWindows(w,(h,_q)=>{
-                if(!IsWindowVisible(h)||!IsWindowEnabled(h))return true;
+                if(!IsWindowVisible(h)||(!all&&!IsWindowEnabled(h)))return true;
                 var cl=new StringBuilder(128); GetClassName(h,cl,128);
                 var cls=cl.ToString();
-                if(!cls.EndsWith("Button",StringComparison.OrdinalIgnoreCase))return true;
+                if(!all&&!cls.EndsWith("Button",StringComparison.OrdinalIgnoreCase))return true;
                 var text=new StringBuilder(240);
                 IntPtr result;
                 if(GetWindowText(h,text,240)==0)
@@ -303,7 +303,32 @@ try {
     } | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 $report
     Log47 "PASS WinVNC 1.8.4.7 service PID=$newPid, 15 hashes, old backup and settings verified. Wizard exited=$($wizard.HasExited), Finish visible=$finish, clicks after confirmation=0"
 } catch {
+    Log47 "Wizard diagnostics (no input): $(([UV47UI]::Buttons($script:owners,$true).Caption | Where-Object {$_}) -join ' / ')"
     if (Test-Path $log) { Get-Content $log -Tail 18 }
+    Log47 "Test service: $((Get-ServerService).PathName)"
+    $scripts=@(Get-ChildItem -LiteralPath $env:TEMP -Filter 'is-*.tmp' -Directory | ForEach-Object { Join-Path $_.FullName 'Remote-Update.ps1' } | Where-Object {Test-Path -LiteralPath $_})
+    foreach ($script in $scripts) {
+        Log47 "Checking staged worker syntax, target and hashes only"
+        $env:CHECK_SCRIPT=$script
+        & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command {
+            $ErrorActionPreference='Stop'
+            $p=$env:CHECK_SCRIPT
+            $tokens=$null; $parseErrors=$null
+            $ast=[Management.Automation.Language.Parser]::ParseFile($p,[ref]$tokens,[ref]$parseErrors)
+            if ($parseErrors) { $parseErrors | ForEach-Object {Write-Output $_.Message}; exit 1 }
+            $env:PSModulePath=Join-Path $PSHOME 'Modules'
+            foreach ($fn in $ast.EndBlock.Statements) {
+                if ($fn -is [Management.Automation.Language.FunctionDefinitionAst] -and $fn.Name -in 'Get-UpdateTarget','Read-UpdateManifest') {
+                    . ([scriptblock]::Create($fn.Extent.Text))
+                }
+            }
+            $target=Get-UpdateTarget
+            Write-Output $target.Executable
+            $manifest=Read-UpdateManifest (Join-Path (Split-Path $p) 'remote-assets')
+            Write-Output "Checked $($manifest.Count) assets"
+            Get-Command New-ScheduledTaskAction,New-ScheduledTaskPrincipal,Register-ScheduledTask | Select-Object Name,Source
+        }
+    }
     $logs=@(Get-ChildItem "$homeDir\update-backup-*\update.log","$env:ProgramData\UltraVNC-RemoteUpdate-*\update.log" -ErrorAction SilentlyContinue)
     foreach ($item in $logs) { Get-Content $item.FullName -Tail 17 }
     throw
