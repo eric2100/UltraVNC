@@ -12,16 +12,18 @@ permissions:
 jobs:
   windows:
     if: github.repository == 'eric2100/UltraVNC' && github.ref == 'refs/heads/qa/zh-tw-live-1847-windows'
-    runs-on: windows-2022
-    timeout-minutes: 56
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 68
     strategy:
       fail-fast: false
       matrix:
         include:
           - role: server
             peer: viewer
+            image: windows-2022
           - role: viewer
             peer: server
+            image: windows-2025
     defaults:
       run:
         working-directory: tests/zh-tw-live
@@ -59,10 +61,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EXPECTED: public-${{ matrix.peer }}-${{ env.PAIR }}
         run: |
-          for ($attempt=0; $attempt -lt 75; $attempt++) {
+          for ($attempt=0; $attempt -lt 150; $attempt++) {
             $items=gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID/artifacts" --jq '.artifacts[].name'
             if ($items -contains $env:EXPECTED) { exit 0 }
-            Start-Sleep -Seconds 4
+            Start-Sleep -Seconds 6
           }
           throw "Peer did not start"
       - name: Pin the other runner's identity from this run
@@ -70,6 +72,13 @@ jobs:
         with:
           name: public-${{ matrix.peer }}-${{ env.PAIR }}
           path: tests/zh-tw-live/peer
-      - name: Check authenticated two-runner transport
-        run: python -u pair.py probe
+      - name: Install, update with live Viewer attached, reconnect, transfer 90 MiB both ways
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python -u pair.py test
+      - name: Stop the temporary WinVNC lab service
+        if: always() && matrix.role == 'server'
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: ./upgrade.ps1 -Phase Cleanup
 
