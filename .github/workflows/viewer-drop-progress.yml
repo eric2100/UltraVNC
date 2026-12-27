@@ -1,0 +1,58 @@
+name: Viewer file drop and compact progress validation
+on:
+  push:
+    branches: [qa/viewer-drop-progress-2ed10a9]
+permissions:
+  contents: read
+jobs:
+  viewer:
+    if: github.repository == 'eric2100/UltraVNC'
+    runs-on: windows-2022
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: drop
+            revision: 2ed10a991b682c503543ffebbeb04fd64672d741
+          - variant: panel
+            revision: 0a129817a91ca29082b217e370948c11d486df0b
+          - variant: combined
+            revision: 2ed10a991b682c503543ffebbeb04fd64672d741
+    name: Viewer ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ matrix.revision }}
+          submodules: true
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check exact revision and apply both changes in the combined job
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD) -ne '${{ matrix.revision }}') { throw "Wrong revision" }
+          if ('${{ matrix.variant }}' -eq 'combined') {
+            git -c user.name=QA -c user.email=qa@localhost merge --no-commit --no-ff 0a129817a91ca29082b217e370948c11d486df0b
+            if ($LASTEXITCODE) { throw "Merge conflict" }
+          }
+          git -c core.whitespace=cr-at-eol diff --check f7d51f29620f5c4bee6af9345c9d7aa463541d2f
+      - name: Exercise Windows clipboard, drops and progress UI
+        shell: cmd
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cl /nologo /EHsc /std:c++17 tests\clipboard_files_test.cpp shell32.lib user32.lib || exit /b 1
+          clipboard_files_test.exe || exit /b 1
+          python tests\clipboard_gate_test.py || exit /b 1
+          if exist tests\drop_window_test.py python tests\drop_window_test.py || exit /b 1
+          if exist tests\quick_panel_test.py python tests\quick_panel_test.py || exit /b 1
+      - name: Build Release x64 Viewer and Traditional Chinese resources
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          vcpkg integrate install || exit /b 1
+          set "ARGS=/nologo /m:2 /v:minimal /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:VcpkgTriplet=x64-windows-static"
+          msbuild vncviewer\vncviewer.sln %ARGS% || exit /b 1
+          cd translations\vncviewer\ChineseTW
+          rc /nologo /i ..\..\..\vncviewer\res /fo check.res vncviewer.rc || exit /b 1
