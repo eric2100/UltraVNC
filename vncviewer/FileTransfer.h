@@ -13,6 +13,8 @@
 #define FILETRANSFER_H__
 #pragma once
 
+#include "ClipboardFiles.h"
+#include <atomic>
 #include <list>
 #include <string>
 #include "common/ZipUnzip/MiniZipNG.h"
@@ -53,6 +55,11 @@ public:
 	FilesList::iterator m_iFile;
 	int					m_nFilesToTransfer;
 	int					m_nFilesTransfered;
+    int m_batchCompleted = 0;
+    int m_batchSkipped = 0;
+    void ShowBatchResult();
+    bool m_readNextLegacyPacket = false;
+    void ProcessOneFileTransferMsg();
 	bool				m_fFileCommandPending;
 	bool				m_fFileTransferRunning;
 	bool				m_fVisible;
@@ -211,7 +218,7 @@ public:
 	void SetTotalSize(HWND hwnd,DWORD dwTotalSize);
 	void SetGauge(HWND hwnd,__int64 dwCount);
 	void SetGlobalCount();
-	void SetStatus(LPWSTR szStatus);
+	void SetStatus(LPCWSTR szStatus);
 	void ShowFileTransferWindow(bool fVisible);
 	bool IsDirectoryGetItW(WCHAR* szName, int size);
 	bool IsDirectoryGetIt(char* szName, int size);
@@ -242,6 +249,19 @@ private:
 	bool rfbFileTransferOfferRequested;
 	char szRemoteFileNameRequested[MAX_PATH * 3];
 
+public:
+	std::atomic<CARD32> m_remoteFTCapabilities{0};
+	bool pasteShortcut = false;
+	DWORD pasteKeySequence = 0;
+	FilePaste::Selection pasteSelection;
+	DWORD shortcutSequence = 0;
+	DWORD ignoreSequence = 0;
+	FilePaste::Selection directPaste;
+	wchar_t pasteDirectory[MAX_PATH] = {};
+	bool pasteTargetPending = false;
+	void ResetPasteSession();
+	bool CanPasteDirectly(HWND dialog);
+	void PreparePaste(HWND dialog);
 };
 
 #endif // FILETRANSFER_H__

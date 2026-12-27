@@ -171,15 +171,15 @@ function Confirm-UpdateService {
     param($Target, [int[]]$ExpectedPorts)
 
     $Target.Service.WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
-    Start-Sleep -Seconds 3
+    $stable = 0
     $watch = [Diagnostics.Stopwatch]::StartNew()
     do {
         $Target.Service.Refresh()
         if ($Target.Service.Status -ne 'Running') { throw 'UltraVNC 啟動後已停止。' }
-        if ($ExpectedPorts.Count -eq 0) { return }
-        $ports = @(Get-UpdateListenerPorts $Target)
+        $ports = @(if ($ExpectedPorts.Count) { Get-UpdateListenerPorts $Target })
         $missing = @($ExpectedPorts | Where-Object { $_ -notin $ports })
-        if ($missing.Count -eq 0) {
+        if ($missing.Count -eq 0) { $stable++ } else { $stable = 0 }
+        if ($stable -ge 5) {
             Write-Host "已確認 TCP 監聽連接埠：$($ExpectedPorts -join ', ')"
             return
         }
@@ -230,7 +230,8 @@ function Install-RemoteUpdate {
             $original = Join-Path $backup $entry.Path
             $prepared = Join-Path $incoming $entry.Path
             $hadOriginal = [IO.File]::Exists($destination)
-            $change = [pscustomobject]@{ Path = $entry.Path; HadOriginal = $hadOriginal; Installed = $false }
+            $priorHash = if ($hadOriginal) { (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash }
+            $change = [pscustomobject]@{ OriginalHash = $priorHash; Path = $entry.Path; HadOriginal = $hadOriginal; Installed = $false }
             if ($hadOriginal) { [IO.File]::Move($destination, $original) }
             $changed.Add($change)
             [IO.File]::Move($prepared, $destination)
@@ -242,7 +243,7 @@ function Install-RemoteUpdate {
         Write-Host '檔案更新完成，正在啟動 UltraVNC 服務。'
         $service.Start()
         Confirm-UpdateService $target $expectedPorts
-        Write-Host "已更新至 1.8.4.6，服務正在執行。備份：$backup"
+        Write-Host "已更新至 1.8.4.6-dev，服務正在執行。備份：$backup"
     } catch {
         $updateError = $_
         if ($restartService) {
@@ -258,6 +259,9 @@ function Install-RemoteUpdate {
                             }
                             if ($change.HadOriginal) {
                                 [IO.File]::Move((Join-Path $backup $change.Path), $destination)
+                                if ((Get-FileHash -LiteralPath $destination).Hash -ne $change.OriginalHash) {
+                                    throw "還原後檔案驗證失敗：$($change.Path)"
+                                }
                             }
                         } catch { Write-Warning "無法還原檔案：$($change.Path)。$_" }
                     }

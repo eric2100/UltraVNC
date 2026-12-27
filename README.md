@@ -1,6 +1,6 @@
-# UltraVNC 非官方・流浪翰繁中加強版
+# UltraVNC 非官方・流浪翰自製加強版
 
-這是 [UltraVNC](https://github.com/ultravnc/UltraVNC) 的臺灣繁體中文社群 fork，由流浪翰維護。開發測試版以公開的 VeNCryptTLS 提交 `686678a4` 為原始碼基底。官方下載版的版本資源為 1.8.4.6，該提交的版本檔為 1.8.4.5。此 fork 以 1.8.4.6-dev 標示測試安裝程式。
+這是 [UltraVNC](https://github.com/ultravnc/UltraVNC) 的臺灣繁體中文社群 fork，由流浪翰維護。本版以官方 feature/VeNCryptTLS 的 d3331123 為基底，含 #443 批次傳輸修正及 noVNC f8e2c5f。
 
 ## 內容
 
@@ -23,7 +23,7 @@ Set-Location UltraVNC
 
 將 `innounp.exe` 加入 PATH，或使用 `-InnoUnpacker` 指定完整路徑。Inno Setup 若安裝在其他目錄，以 `-InnoCompiler` 指定 `ISCC.exe`。也可用 `-Dependencies` 指向既有的 vcpkg `x64-windows-static` 目錄。安裝程式預設輸出至 `out/zh-tw/`。建置使用固定的上游 noVNC 子模組，再套用本分支的 noVNC 修正。 [安裝與建置原始碼](installer/zh-tw/)
 
-發布可供自動更新的開發版時，先更新 `installer/zh-tw/Update-Check.ps1` 的 `$installedTag`，例如 `v1.8.4.6-dev.2`。建置後以相同標籤建立 GitHub 預發行版本，並上傳原檔名的 x64 Inno Setup 安裝程式。更新器只選用較新的標籤及含 SHA-256 雜湊的完整套件。
+發布可供自動更新的開發版時，先更新 `installer/zh-tw/Update-Check.ps1` 的 `$installedTag`，例如 `v1.8.4.6-dev.3`。建置後以相同標籤建立 GitHub 預發行版本，並上傳原檔名的 x64 Inno Setup 安裝程式。更新器只選用較新的標籤及含 SHA-256 雜湊的完整套件。
 
 ## 授權
 
@@ -99,6 +99,10 @@ PcHelpWare and uvnc2me require XP or later.
 ### Compatibility
 All VNC flavors follow the RFB protocol. This common start point means that most of the VNC flavours available today "usually" talk nicely together, allowing for easy cross platform desktop sharing to occur.
 PcHelpWare and uvnc2me are not RFB compatible.
+
+#### Viewer file paste
+
+Copy files or folders in one local Explorer directory and use the Viewer's Clipboard menu to paste them. Direct Ctrl+V requires explicit opt-in for each connection. The remote folder is detected only when the peer negotiates the UltraVNC file-transfer capability. Service mode requires file-transfer user impersonation and a logged-in user's token; with impersonation disabled you must choose the remote folder manually. If Explorer is unavailable, hangs, has multiple tabs sharing the foreground window (Windows 11), or the target is outside the configured file-transfer root, choose the destination manually. Normal file-transfer permissions and overwrite prompts still apply.
 
 ---
 

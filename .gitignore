@@ -236,3 +236,4 @@ TokenValidator/*_totp.bmp
 TokenValidator/__pycache__/
 
 /out/zh-tw/
+/out/dev3/

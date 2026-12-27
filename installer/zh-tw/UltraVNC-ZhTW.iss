@@ -14,10 +14,10 @@
 
 
 [Setup]
-AppName=UltraVNC 1.8.4.6-dev 非官方・流浪翰繁中加強版
+AppName=UltraVNC 1.8.4.6-dev 非官方・流浪翰自製加強版
 AppVersion={#MyAppVersion}
 VersionInfoVersion={#MyAppVersion}
-AppVerName=UltraVNC 1.8.4.6-dev 非官方・流浪翰繁中加強版
+AppVerName=UltraVNC 1.8.4.6-dev 非官方・流浪翰自製加強版
 
 
 AppPublisher=流浪翰
@@ -48,7 +48,7 @@ AllowUNCPath=false
 Compression=lzma/Ultra
 AlwaysRestart=false
 CloseApplications=yes
-VersionInfoDescription=UltraVNC 1.8.4.6-dev 非官方・流浪翰繁中加強版
+VersionInfoDescription=UltraVNC 1.8.4.6-dev 非官方・流浪翰自製加強版
 WizardStyle=modern dynamic windows11 hidebevels
 WizardSizePercent=140,128
 WizardResizable=no
@@ -72,7 +72,7 @@ VersionInfoCompany=流浪翰
 VersionInfoCopyright={#MyAppCopyright}
 VersionInfoProductName={#MyAppName}
 VersionInfoProductVersion={#MyAppVersion}
-UninstallDisplayName=UltraVNC 非官方・流浪翰繁中加強版
+UninstallDisplayName=UltraVNC 非官方・流浪翰自製加強版
 ArchitecturesInstallIn64BitMode=x64
 ArchitecturesAllowed=x64
 UninstallIconFile={app}\winvnc.exe
@@ -99,7 +99,7 @@ zhtw.ListenShortcut=UltraVNC 檢視器（監聽模式）
 en.ListenShortcut=UltraVNC Viewer (Listen Mode)
 zhtw.ListenEncryptShortcut=UltraVNC 檢視器（加密監聽模式）
 en.ListenEncryptShortcut=UltraVNC Viewer (Listen Mode Encrypt)
-zhtw.SetupEdition=非官方・流浪翰繁中加強版　1.8.4.6-dev x64
+zhtw.SetupEdition=非官方・流浪翰自製加強版　1.8.4.6-dev x64
 en.SetupEdition=Unofficial Traditional Chinese Edition by 流浪翰  •  1.8.4.6-dev x64
 de.SetupEdition=Inoffizielle chinesische Ausgabe von 流浪翰  •  1.8.4.6-dev x64
 fr.SetupEdition=Édition chinoise non officielle de 流浪翰  •  1.8.4.6-dev x64

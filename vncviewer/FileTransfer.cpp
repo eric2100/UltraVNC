@@ -48,6 +48,7 @@
 #include "Log.h"
 #include <string>
 #include <vector>
+#include <map>
 #include "common/win32_helpers.h"
 #include "shlwapi.h"
 #include "UltraVNCHelperFunctions.h"
@@ -56,6 +57,15 @@
 
 using namespace helper;
 extern HINSTANCE m_hInstResDLL;
+
+static std::wstring UploadText(UINT id, LPCWSTR fallback)
+{
+    wchar_t text[256];
+    if (LoadStringW(m_hInstResDLL, id, text, _countof(text)))
+        return text;
+    return fallback;
+}
+
 
 #pragma comment(lib, "Shlwapi.lib")
 
@@ -517,6 +527,17 @@ bool PseudoYield(HWND hWnd)
 // 
 void FileTransfer::ProcessFileTransferMsg(void)
 {
+    // Legacy non-streaming DSM delivers a chain of packets in one dispatch.
+    // Keep stack depth constant even for very large directory listings.
+    do {
+        m_readNextLegacyPacket = false;
+        ProcessOneFileTransferMsg();
+        if (m_readNextLegacyPacket) m_pCC->m_nTO = 0;
+    } while (m_readNextLegacyPacket);
+}
+
+void FileTransfer::ProcessOneFileTransferMsg()
+{
 //	vnclog.Print(0, _T("ProcessFileTransferMsg\n"));
 	// Save encoder buffer state to prevent corruption during file transfer
 	bool saved_fReadFromNetRectBuf = m_pCC->m_fReadFromNetRectBuf;
@@ -538,6 +559,7 @@ void FileTransfer::ProcessFileTransferMsg(void)
 	// some directory data is received from the server
     case rfbFileTransferProtocolVersion:
         {
+            m_remoteFTCapabilities = 0;
             int proto_ver = ft.contentParam;
             if ((proto_ver >= FT_PROTO_VERSION_OLD) && (proto_ver <= FT_PROTO_VERSION_4))
                 m_ServerFTProtocolVersion = proto_ver;
@@ -552,6 +574,12 @@ void FileTransfer::ProcessFileTransferMsg(void)
         }
         break;
 
+	case rfbFileTransferCapabilities:
+		if (ft.length != 0 || ft.contentParam != 0)
+			throw ErrorException(L"Invalid file-transfer capabilities message.");
+		m_remoteFTCapabilities = m_fServerSupportsUnicode ? Swap32IfLE(ft.size) : 0;
+		break;
+
 	case rfbDirPacket:
 		{
 		// Strip the unicode flag to get the base content param
@@ -564,6 +592,7 @@ void FileTransfer::ProcessFileTransferMsg(void)
 		case rfbADrivesList:
 			ListRemoteDrives(hWnd, Swap32IfLE(ft.length));
 			m_fFileCommandPending = false;
+			PostMessage(hWnd, WM_APP + 2, 0, 0);
 			break;
 
 		// Server signals the folder cannot be read (permission denied, media error, etc.)
@@ -574,6 +603,13 @@ void FileTransfer::ProcessFileTransferMsg(void)
 				FinishDirectoryReception();
 				m_fFileCommandPending = false;
 			}
+			if (pasteTargetPending) {
+				pasteTargetPending = false;
+				m_fFileCommandPending = false;
+				SetDlgItemTextW(hWnd, IDC_CURR_REMOTE, L"");
+				SetStatus(FilePaste::Label(m_hInstResDLL, IDS_PASTE_CHOOSE, L"Choose a remote folder, then click Send.").data());
+				break;
+			}
 			PopulateRemoteListBox(hWnd, 0); // nLen=0 triggers the "inaccessible" UI path
 			break;
 
@@ -581,7 +617,7 @@ void FileTransfer::ProcessFileTransferMsg(void)
 		case rfbADirectory:
 			if (nDirZipRet == 1)
 			{
-				SetStatus(L"Folder unzipped.");
+				SetStatus(UploadText(IDS_VIEWER_UNZIPPED, L"Folder unzipped.").c_str());
 				nDirZipRet = 0;
 			}
 			// fall through
@@ -594,8 +630,10 @@ void FileTransfer::ProcessFileTransferMsg(void)
 		default: // End-of-directory marker (contentParam==0) or unknown
 			if (m_fDirectoryReceptionRunning)
 			{
+				const bool resolved = pasteTargetPending && baseParam == 0;
 				FinishDirectoryReception();
 				m_fFileCommandPending = false;
+				if (resolved && pasteDirectory[0]) PostMessage(hWnd, WM_APP + 3, 0, 0);
 			}
 			break;
 
@@ -607,8 +645,9 @@ void FileTransfer::ProcessFileTransferMsg(void)
 	// A file is received from the server.
 	case rfbFileHeader:
 		if (rfbFileHeaderRequested) {
-			ReceiveFiles(Swap32IfLE(ft.size), Swap32IfLE(ft.length));
+			// A declined file can queue its successor inside the handler.
 			rfbFileHeaderRequested = false;
+			ReceiveFiles(Swap32IfLE(ft.size), Swap32IfLE(ft.length));
 		}
 		break;
 
@@ -624,8 +663,9 @@ void FileTransfer::ProcessFileTransferMsg(void)
 	// A ack or nack is received from the server.
 	case rfbFileAcceptHeader:
 		if (rfbFileTransferOfferRequested) {
-			SendFiles(Swap32IfLE(ft.size), Swap32IfLE(ft.length));
+			// A declined file can queue its successor inside the handler.
 			rfbFileTransferOfferRequested = false;
+			SendFiles(Swap32IfLE(ft.size), Swap32IfLE(ft.length));
 		}
 		break;
 
@@ -676,6 +716,8 @@ void FileTransfer::ProcessFileTransferMsg(void)
 		{
 			// We want the viewer to be backward compatible with UltraVNC Server running the old File Transfer Protocol
             m_ServerFTProtocolVersion = FT_PROTO_VERSION_OLD; // Old permission method -> it's a <= RC18 UltraVNC Server
+			m_remoteFTCapabilities = 0;
+			m_fServerSupportsUnicode = false;
 			m_nBlockSize = 4096; // Old packet size value...
 			ShowWindow(GetDlgItem(hWnd, IDC_RENAME_B), SW_HIDE);
 
@@ -889,8 +931,8 @@ bool FileTransfer::RequestNextFile()
 
 		if (m_fAbort)
 			SetStatus(sz_H5);
-		else  if (!m_fFileDownloadError)
-			SetStatus(sz_H6);
+		else
+			ShowBatchResult();
 
 		EnableButtons(hWnd);
 
@@ -935,7 +977,7 @@ bool FileTransfer::OfferNextFile()
 	HWND hWndRemoteList = GetDlgItem(hWnd, IDC_REMOTE_FILELIST);
 
 	// If one more file has to be sent, offer it !
-	if (m_iFile != m_FilesList.end() && !m_fAbort)
+	while (m_iFile != m_FilesList.end() && !m_fAbort)
 	{
 		// Retrieve Unicode filename from lParam
 		LVITEMW ItemW;
@@ -982,10 +1024,15 @@ bool FileTransfer::OfferNextFile()
 		char szSrcFile[MAX_PATH * 4];
 		WideCharToMultiByte(CP_ACP, 0, szSrcFileW, -1, szSrcFile, MAX_PATH * 4, NULL, NULL);
 
-		if (!OfferLocalFile(szSrcFile))
-		   SendFiles(-1, 0);
+		if (OfferLocalFile(szSrcFile))
+			return true;
+		// Skip unreadable sources without growing the call stack.
+		++m_batchSkipped;
+		m_nFilesTransfered++;
+		SetGlobalCount();
+		++m_iFile;
 	}
-	else // All the files have been processed and hopefully received
+	// All the files have been processed and hopefully received
 	{
 		// In headless mode, close dialog after completion
 		if (g_fHeadlessUpload)
@@ -1022,8 +1069,8 @@ bool FileTransfer::OfferNextFile()
 
 		if (m_fAbort)
 			SetStatus(sz_H7);
-		else if (!m_fFileUploadError)
-			SetStatus(sz_H6);
+		else
+			ShowBatchResult();
 
 //		EnableButtons(hWnd);
 
@@ -1031,7 +1078,7 @@ bool FileTransfer::OfferNextFile()
 		Sleep(1000);
 		//MessageBeep(-1);
 		if (!m_fAbort && nDirZipRet == 1)
-			SetStatus(L"Decompressing folder(s). Please wait...");
+			SetStatus(UploadText(IDS_VIEWER_UNZIPPING, L"Decompressing folder(s). Please wait...").c_str());
 
 		// Unlock 
 		m_fFileCommandPending = false;
@@ -1253,42 +1300,43 @@ void FileTransfer::AddFileToFileList(HWND hWnd, int nListId, WIN32_FIND_DATA& fd
 //
 // Select the new transfered files in the dest FileList so the user find them easely
 //
+void FileTransfer::ShowBatchResult()
+{
+    const int failed = m_nFilesTransfered - m_batchCompleted - m_batchSkipped;
+    if (m_nFilesToTransfer <= 1 && !failed && !m_batchSkipped) {
+        SetStatus(sz_H6);
+        return;
+    }
+    wchar_t text[256], format[128];
+    if (!LoadStringW(m_hInstResDLL, IDS_FT_BATCH_RESULT, format, _countof(format)))
+        wcscpy_s(format, L"Completed: %d, failed: %d, skipped: %d");
+    _snwprintf_s(text, _countof(text), _TRUNCATE, format, m_batchCompleted, failed, m_batchSkipped);
+    SetStatus(text);
+}
+
 void FileTransfer::HighlightTransferedFiles(HWND hSrcList, HWND hDstList)
 {
-//	vnclog.Print(0, _T("HighlightTransferedFiles\n"));
-	if (m_FilesList.size() > 0)
-	{
-		TCHAR szSelectedFile[128];
-
-		LVITEM Item;
-		Item.mask = LVIF_TEXT;
-		Item.iSubItem = 0;
-		Item.pszText = szSelectedFile;
-		Item.cchTextMax = 128;
-
-		LVFINDINFO Info;
-		Info.flags = LVFI_STRING;
-		Info.psz = (LPWSTR)szSelectedFile;
-
-		for (m_iFile = m_FilesList.begin();
-			m_iFile != m_FilesList.end();
-			m_iFile++)
-		{
-			// Get the name of the file sent
-			Item.iItem = *m_iFile;
-			ListView_GetItem(hSrcList, &Item);
-
-			// Find this file in the list and highlight it
-			int nTheIndex = ListView_FindItem(hDstList, -1, &Info);
-			if (nTheIndex > -1)
-			{
-				ListView_SetItemState(hDstList, nTheIndex, LVIS_SELECTED, LVIS_SELECTED);
-				ListView_EnsureVisible(hDstList, nTheIndex, FALSE);
-			}
-		}	
-		m_FilesList.clear();
-	}
-
+    if (m_FilesList.empty()) return;
+    auto less = [](const std::wstring& a, const std::wstring& b) {
+        return CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE) == CSTR_LESS_THAN;
+    };
+    std::map<std::wstring, int, decltype(less)> indices(less);
+    wchar_t name[MAX_PATH + 8] = {};
+    const int count = ListView_GetItemCount(hDstList);
+    for (int i = 0; i < count; ++i) {
+        ListView_GetItemText(hDstList, i, 0, name, _countof(name));
+        if (*name) indices.emplace(name, i);
+    }
+    int last = -1;
+    for (int source : m_FilesList) {
+        ListView_GetItemText(hSrcList, source, 0, name, _countof(name));
+        auto match = indices.find(name);
+        if (match == indices.end()) continue;
+        last = match->second;
+        ListView_SetItemState(hDstList, last, LVIS_SELECTED, LVIS_SELECTED);
+    }
+    if (last >= 0) ListView_EnsureVisible(hDstList, last, FALSE);
+    m_FilesList.clear();
 }
 
 
@@ -2127,8 +2175,10 @@ void FileTransfer::PopulateRemoteListBox(HWND hWnd, UINT nLen, bool fUnicodeEntr
 		m_pCC->ReadString(szPath, nLen);
 		// szPath is UTF-8 (server sends back the UTF-8 path it received).
 		// Decode to Unicode and store via SetDlgItemTextW so Chinese paths display correctly.
-		WCHAR szPathW[MAX_PATH * 4];
+		WCHAR szPathW[MAX_PATH * 4] = {};
 		MultiByteToWideChar(CP_UTF8, 0, szPath, -1, szPathW, MAX_PATH * 4);
+		if (pasteTargetPending && fUnicodeEntry && wcslen(szPathW) < MAX_PATH)
+			wcscpy_s(pasteDirectory, szPathW);
 		SetDlgItemTextW(hWnd, IDC_CURR_REMOTE, szPathW);
 	}
 
@@ -2140,11 +2190,10 @@ void FileTransfer::PopulateRemoteListBox(HWND hWnd, UINT nLen, bool fUnicodeEntr
 	m_nFileCount = 0;
 	m_fDirectoryReceptionRunning = true;
 
-	// File Transfer Backward compatibility DIRTY hack for DSMPlugin mode...
+	// Continue reading legacy DSM packets in the outer dispatch loop.
 	if (UsingOldProtocol() && m_pCC->m_fUsePlugin && !m_pCC->m_fPluginStreamingIn)
 	{
-		m_pCC->m_nTO = 0;
-		ProcessFileTransferMsg();
+		m_readNextLegacyPacket = true;
 	}
 
 	//ListView_DeleteAllItems(GetDlgItem(hWnd, IDC_REMOTE_FILELIST));
@@ -2197,11 +2246,10 @@ void FileTransfer::ReceiveDirectoryItem(HWND hWnd, UINT nLen, bool fUnicodeEntry
 	// PseudoYield(pFileTransfer->hWnd);
 	if (!PseudoYield(GetParent(hWnd))) return;
 
-	// File Transfer Backward compatibility DIRTY hack for DSMPlugin mode...
+	// Continue reading legacy DSM packets in the outer dispatch loop.
 	if (UsingOldProtocol() && m_pCC->m_fUsePlugin && !m_pCC->m_fPluginStreamingIn)
 	{
-		m_pCC->m_nTO = 0;
-		ProcessFileTransferMsg();
+		m_readNextLegacyPacket = true;
 	}
 
 }
@@ -2229,6 +2277,10 @@ void FileTransfer::FinishDirectoryReception()
 
 	m_fDirectoryReceptionRunning = false;
     EnableButtons(hWnd);
+    if (pasteTargetPending) {
+        pasteTargetPending = false;
+        SetStatus(FilePaste::Label(m_hInstResDLL, IDS_PASTE_READY, L"Check the destination and click Send.").data());
+    }
     CheckButtonState(hWnd);
 
 }
@@ -2564,10 +2616,13 @@ void FileTransfer::SetGlobalCount()
 //
 // Display current status and add it to the history combo box
 //
-void FileTransfer::SetStatus(LPWSTR szStatus)
+void FileTransfer::SetStatus(LPCWSTR szStatus)
 {
-	if (wcslen(szStatus) > (512 + 256 - 1))
-		szStatus[768] = L'\0';
+	wchar_t shortened[769];
+	if (wcsnlen(szStatus, _countof(shortened)) == _countof(shortened)) {
+		wcsncpy_s(shortened, szStatus, _TRUNCATE);
+		szStatus = shortened;
+	}
 
 	//	vnclog.Print(0, _T("SetStatus\n"));
 	// time_t lTime;
@@ -2592,8 +2647,10 @@ void FileTransfer::SetStatus(LPWSTR szStatus)
         DrawTextW(hdc, szHist, -1, &rc, DT_CALCRECT|DT_SINGLELINE);
         ReleaseDC(cbi.hwndList, hdc);
         int dx = rc.right - rc.left;
-        m_maxHistExtent = maximum(m_maxHistExtent, dx);
-        SendDlgItemMessage(hWnd, IDC_HISTORY_CB, CB_SETHORIZONTALEXTENT, m_maxHistExtent, 0L);
+        if (dx > m_maxHistExtent) {
+            m_maxHistExtent = dx;
+            SendDlgItemMessage(hWnd, IDC_HISTORY_CB, CB_SETHORIZONTALEXTENT, dx, 0L);
+        }
     }
 	LRESULT Index = SendMessageW(GetDlgItem(hWnd, IDC_HISTORY_CB), CB_ADDSTRING, 0, (LPARAM)szHist); 
 	SendMessageW(GetDlgItem(hWnd, IDC_HISTORY_CB), CB_SETCURSEL, (WPARAM)Index, (LPARAM)0);		
@@ -2946,11 +3003,10 @@ bool FileTransfer::ReceiveFile(unsigned long lSize, UINT nLen)
 
 	m_dwStartTick = GetTickCount();
 
-	// File Transfer Backward compatibility DIRTY hack for DSMPlugin mode...
+	// Continue reading legacy DSM packets in the outer dispatch loop.
 	if (UsingOldProtocol() && m_pCC->m_fUsePlugin && !m_pCC->m_fPluginStreamingIn)
 	{
-		m_pCC->m_nTO = 0;
-		ProcessFileTransferMsg();
+		m_readNextLegacyPacket = true;
 	}
 
 	return true;
@@ -3097,11 +3153,10 @@ bool FileTransfer::ReceiveFileChunk(UINT nLen, int nSize)
 		}
 	}
 
-	// File Transfer Backward compatibility DIRTY hack for DSMPlugin mode...
+	// Continue reading legacy DSM packets in the outer dispatch loop.
 	if (UsingOldProtocol() && m_pCC->m_fUsePlugin && !m_pCC->m_fPluginStreamingIn)
 	{
-		m_pCC->m_nTO = 0;
-		ProcessFileTransferMsg();
+		m_readNextLegacyPacket = true;
 	}
 	return true;
 
@@ -3210,7 +3265,7 @@ bool FileTransfer::FinishFileReception()
 	// Sound notif
 	// MessageBeep(-1);
 
-	// Request the next file in the list
+	if (!m_fFileDownloadError && !m_fAbort) ++m_batchCompleted;
 	RequestNextFile();
 	return true;
 }
@@ -4075,7 +4130,7 @@ bool FileTransfer::SendFileChunk()
 		m_pCC->CheckFileChunkBufferSize(m_nBlockSize + 1024);
 
 		int nRes = ReadFile(m_hSrcFile, m_pCC->m_filechunkbuf, m_nBlockSize, &m_dwNbBytesRead, NULL);
-		if (!nRes && m_dwNbBytesRead != 0)
+		if (!nRes)
 		{
 			m_fFileUploadError = true;
 			return false;
@@ -4218,7 +4273,7 @@ bool FileTransfer::FinishFileSending()
 	
 	if ( !m_fFileUploadError || m_fEof)
 	{
-		rfbFileTransferMsg ft;
+		rfbFileTransferMsg ft{};
 
 		ft.type = rfbFileTransfer;
 		ft.contentType = rfbEndOfFile;
@@ -4321,7 +4376,7 @@ bool FileTransfer::FinishFileSending()
 		// Sound notif
 		//MessageBeep(-1);
 
-		// Send next file in the list, if any
+		if (!m_fFileUploadError && !m_fAbort) ++m_batchCompleted;
 		OfferNextFile();
 	} else {
 		// In headless mode, close dialog after upload completes
@@ -4706,6 +4761,115 @@ bool FileTransfer::IsDirectoryGetIt(char* szName, int size)
 	return false;
 }
 
+// Called on the dialog thread after the normal permission and drive exchange.
+// The normal menu path only preselects items. Direct paste requires a fresh shortcut.
+void FileTransfer::PreparePaste(HWND dialog)
+{
+	if (pasteSelection.names.empty() || !m_fFTAllowed || m_fFileCommandPending) return;
+	FilePaste::Selection copied;
+	std::swap(copied, pasteSelection);
+	HWND list = GetDlgItem(dialog, IDC_LOCAL_FILELIST);
+	auto failed = [&]() {
+		ListView_SetItemState(list, -1, 0, LVIS_SELECTED);
+		SetStatus(FilePaste::Label(m_hInstResDLL, IDS_PASTE_INVALID, L"Copy the items again.").data());
+	};
+	if (copied.sequence != GetClipboardSequenceNumber() || m_pCC->m_opts->m_ViewOnly ||
+		m_pCC->m_opts->m_DisableClipboard) return failed();
+	const auto drive = GetDriveTypeW(copied.parent.substr(0, 3).c_str());
+	if (drive != DRIVE_FIXED && drive != DRIVE_REMOVABLE) return failed();
+	char legacy[MAX_PATH] = {};
+	if (!WideCharToMultiByte(CP_ACP, 0, copied.parent.c_str(), -1, legacy, MAX_PATH - 1, nullptr, nullptr))
+		return failed();
+	FTListViewClear(list);
+	SetDlgItemTextW(dialog, IDC_CURR_LOCAL, copied.parent.c_str());
+	PopulateLocalListBoxW(dialog, L"");
+	if (!IsWindow(dialog)) return;
+	wchar_t current[MAX_PATH] = {};
+	GetDlgItemTextW(dialog, IDC_CURR_LOCAL, current, MAX_PATH);
+	if (copied.parent != current || copied.sequence != GetClipboardSequenceNumber()) return failed();
+	ListView_SetItemState(list, -1, 0, LVIS_SELECTED);
+	std::vector<int> matches;
+	const int count = ListView_GetItemCount(list);
+	for (int i = 0; i < count; ++i) {
+		LVITEMW item = {};
+		item.mask = LVIF_PARAM;
+		item.iItem = i;
+		if (!SendMessageW(list, LVM_GETITEMW, 0, (LPARAM)&item) || !item.lParam ||
+			(item.lParam & FT_LPARAM_UNREADABLE)) continue;
+		const auto& name = *reinterpret_cast<const std::wstring*>(item.lParam);
+		if (!copied.names.count(name)) continue;
+		DWORD attr = GetFileAttributesW((copied.parent + name).c_str());
+		if (attr == INVALID_FILE_ATTRIBUTES || (attr & FILE_ATTRIBUTE_REPARSE_POINT)) return failed();
+		matches.push_back(i);
+	}
+	if (matches.size() != copied.names.size() || copied.sequence != GetClipboardSequenceNumber()) return failed();
+	for (int i : matches) ListView_SetItemState(list, i, LVIS_SELECTED, LVIS_SELECTED);
+	ListView_EnsureVisible(list, matches.front(), FALSE);
+	CheckButtonState(dialog);
+	SetStatus(FilePaste::Label(m_hInstResDLL, IDS_PASTE_CHOOSE, L"Choose a remote folder, then click Send.").data());
+	if (!m_fServerSupportsUnicode || UsingOldProtocol() || m_fFileCommandPending) return;
+	if (!(m_remoteFTCapabilities.load() & rfbFTCapExplorerTarget)) return;
+	char target[] = "::uvnc-explorer-v1::";
+	rfbFileTransferMsg request = {};
+	request.type = rfbFileTransfer;
+	request.contentType = rfbDirContentRequest;
+	request.contentParam = rfbRDirContent | rfbRDirContentUnicode;
+	request.length = Swap32IfLE((CARD32)(sizeof(target) - 1));
+	m_fFileCommandPending = true;
+	pasteDirectory[0] = 0;
+	pasteTargetPending = true;
+	m_pCC->WriteExactQueue((char*)&request, sz_rfbFileTransferMsg, rfbFileTransfer);
+	m_pCC->WriteExact(target, sizeof(target) - 1);
+}
+
+// The same Viewer object survives an automatic reconnect. A new session
+// must opt in again and must never inherit a previous paste gesture.
+void FileTransfer::ResetPasteSession()
+{
+	m_remoteFTCapabilities = 0;
+	pasteShortcut = false;
+	pasteKeySequence = shortcutSequence = ignoreSequence = 0;
+	pasteSelection = {};
+	directPaste = {};
+	pasteDirectory[0] = 0;
+	pasteTargetPending = false;
+}
+
+// Consume the gesture once. Never submit a changed selection, a stale
+// clipboard, a virtual folder or a path that the transfer UI would truncate.
+bool FileTransfer::CanPasteDirectly(HWND dialog)
+{
+	FilePaste::Selection expected;
+	std::swap(expected, directPaste);
+	if (!(m_remoteFTCapabilities.load() & rfbFTCapExplorerTarget) ||
+		expected.names.empty() || pasteTargetPending || !expected.sequence || !pasteShortcut || !m_fFTAllowed || m_fFileCommandPending ||
+		!m_pCC->m_running || m_pCC->m_opts->m_DisableClipboard || m_pCC->m_opts->m_ViewOnly ||
+		expected.sequence != GetClipboardSequenceNumber() || expected.sequence == ignoreSequence)
+		return false;
+	wchar_t source[MAX_PATH] = {}, dest[MAX_PATH] = {};
+	GetDlgItemTextW(dialog, IDC_CURR_LOCAL, source, MAX_PATH);
+	int len = GetDlgItemTextW(dialog, IDC_CURR_REMOTE, dest, MAX_PATH);
+	if (wcscmp(pasteDirectory, dest) || expected.parent != source || len < 3 || len >= MAX_PATH - 1 ||
+		dest[1] != L':' || dest[2] != L'\\' || dest[len-1] != L'\\' ||
+		wcspbrk(dest + 2, L":*?\"<>|/") || wcsstr(dest, L"\\..\\") || wcsstr(dest, L"\\.\\"))
+		return false;
+	HWND list = GetDlgItem(dialog, IDC_LOCAL_FILELIST);
+	if (ListView_GetSelectedCount(list) != expected.names.size()) return false;
+	for (int i = ListView_GetNextItem(list, -1, LVNI_SELECTED); i >= 0;
+		i = ListView_GetNextItem(list, i, LVNI_SELECTED)) {
+		LVITEMW item = {};
+		item.mask = LVIF_PARAM;
+		item.iItem = i;
+		if (!SendMessageW(list, LVM_GETITEMW, 0, (LPARAM)&item) || !item.lParam ||
+			(item.lParam & FT_LPARAM_UNREADABLE)) return false;
+		const auto& name = *reinterpret_cast<const std::wstring*>(item.lParam);
+		if (name.size() + len >= MAX_PATH - 8 || !expected.names.erase(name)) return false;
+		DWORD attributes = GetFileAttributesW((expected.parent + name).c_str());
+		if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_REPARSE_POINT)) return false;
+	}
+	return expected.names.empty() && expected.sequence == GetClipboardSequenceNumber();
+}
+
 int FileTransfer::DoDialog()
 {
 	extern HINSTANCE m_hInstResDLL;
@@ -4953,7 +5117,7 @@ BOOL CALLBACK FileTransfer::FileTransferDlgProc(  HWND hWnd,  UINT uMsg,  WPARAM
 			l_this->ListDrives(hWnd);
 
 			// adzm 2009-08-02 - Still list drives above in case this is incorrect, also to populate the dropdown combo
-			if (lstrlenA(l_this->m_szLastLocalPath) > 0) { 
+			if (l_this->pasteSelection.names.empty() && lstrlenA(l_this->m_szLastLocalPath) > 0) {
 				WCHAR szLastLocalPathW[MAX_PATH];
 				MultiByteToWideChar(CP_UTF8, 0, l_this->m_szLastLocalPath, -1, szLastLocalPathW, MAX_PATH);
 				if (GetFileAttributesW(szLastLocalPathW) & FILE_ATTRIBUTE_DIRECTORY) {
@@ -5015,6 +5179,15 @@ BOOL CALLBACK FileTransfer::FileTransferDlgProc(  HWND hWnd,  UINT uMsg,  WPARAM
 		}
 		break;
 
+	case WM_APP + 3:
+		if (_this && _this->CanPasteDirectly(hWnd))
+			SendMessage(hWnd, WM_COMMAND, MAKEWPARAM(IDC_UPLOAD_B, BN_CLICKED), (LPARAM)GetDlgItem(hWnd, IDC_UPLOAD_B));
+		return TRUE;
+
+	case WM_APP + 2:
+		if (_this) _this->PreparePaste(hWnd);
+		return TRUE;
+
 	case WM_APP + 1:
 		// Auto-setup FT dialog from command line paths, then trigger upload
 		{
@@ -5028,8 +5201,8 @@ BOOL CALLBACK FileTransfer::FileTransferDlgProc(  HWND hWnd,  UINT uMsg,  WPARAM
 			if (GetFileAttributesW(szLocalPath) == INVALID_FILE_ATTRIBUTES)
 			{
 				WCHAR szError[512];
-				_snwprintf_s(szError, 512, _TRUNCATE, L"Local file not found:\n%s", szLocalPath);
-				MessageBoxW(hWnd, szError, L"Upload Error", MB_OK | MB_ICONERROR);
+				_snwprintf_s(szError, 512, _TRUNCATE, UploadText(IDS_UPLOAD_MISSING, L"Local file not found:\n%s").c_str(), szLocalPath);
+				MessageBoxW(hWnd, szError, UploadText(IDS_UPLOAD_ERROR, L"Upload Error").c_str(), MB_OK | MB_ICONERROR);
 				g_fHeadlessUpload = false;
 				EndDialog(hWnd, FALSE);
 				PostQuitMessage(1);
@@ -5170,54 +5343,49 @@ BOOL CALLBACK FileTransfer::FileTransferDlgProc(  HWND hWnd,  UINT uMsg,  WPARAM
 			// Get all selected files, check if they already exist on remote side
 			_this->m_FilesList.clear();
 			nCount = ListView_GetItemCount(hWndLocalList);
-			{WCHAR dbg[256]; _snwprintf_s(dbg,256,_TRUNCATE,L"IDC_UPLOAD_B: nCount=%d\n",nCount); OutputDebugStringW(dbg);}
 			_this->m_nConfirmAnswer = CONFIRM_YES;
-			int nSelCount = 0;
-			for (nSelected = 0; nSelected < nCount; nSelected++)
+			const bool allSelected = ListView_GetSelectedCount(hWndLocalList) == static_cast<UINT>(nCount);
+			for (nSelected = allSelected ? 0 : ListView_GetNextItem(hWndLocalList, -1, LVNI_SELECTED);
+				nSelected >= 0 && nSelected < nCount;
+				nSelected = allSelected ? nSelected + 1 : ListView_GetNextItem(hWndLocalList, nSelected, LVNI_SELECTED))
 			{
-				if(ListView_GetItemState(hWndLocalList, nSelected, LVIS_SELECTED) & LVIS_SELECTED)
-				{
-					nSelCount++;
-					// Get Unicode filename from lParam
-					LVITEMW ItemW;
-					memset(&ItemW, 0, sizeof(ItemW));
-					ItemW.mask = LVIF_PARAM;
-					ItemW.iItem = nSelected;
-					SendMessageW(hWndLocalList, LVM_GETITEMW, 0, (LPARAM)&ItemW);
-					std::wstring* pNameW = reinterpret_cast<std::wstring*>(ItemW.lParam & ~(LPARAM)FT_LPARAM_UNREADABLE);
-					if (!pNameW) { OutputDebugStringW(L"IDC_UPLOAD_B: pNameW is NULL, skipping\n"); continue; }
-					const WCHAR* szSelW = pNameW->c_str();
-					{WCHAR dbg[256]; _snwprintf_s(dbg,256,_TRUNCATE,L"IDC_UPLOAD_B: selected item %d=[%s]\n",nSelected,szSelW); OutputDebugStringW(dbg);}
+				// Get Unicode filename from lParam
+				LVITEMW ItemW;
+				memset(&ItemW, 0, sizeof(ItemW));
+				ItemW.mask = LVIF_PARAM;
+				ItemW.iItem = nSelected;
+				SendMessageW(hWndLocalList, LVM_GETITEMW, 0, (LPARAM)&ItemW);
+				std::wstring* pNameW = reinterpret_cast<std::wstring*>(ItemW.lParam & ~(LPARAM)FT_LPARAM_UNREADABLE);
+				if (!pNameW) { OutputDebugStringW(L"IDC_UPLOAD_B: pNameW is NULL, skipping\n"); continue; }
+				const WCHAR* szSelW = pNameW->c_str();
 
-					// Display text is "[ name ]" for folders (lParam holds the raw name)
-					WCHAR szDispW[MAX_PATH + 8] = { 0 };
-					{ LVITEMW _di; memset(&_di,0,sizeof(_di)); _di.mask=LVIF_TEXT; _di.iItem=nSelected;
-					  _di.pszText=szDispW; _di.cchTextMax=MAX_PATH+8;
-					  SendMessageW(hWndLocalList, LVM_GETITEMTEXTW, nSelected, (LPARAM)&_di); }
-					if (_wcsicmp(szDispW, szUpDirMaskW) != 0)
+				// Display text is "[ name ]" for folders (lParam holds the raw name)
+				WCHAR szDispW[MAX_PATH + 8] = { 0 };
+				{ LVITEMW _di; memset(&_di,0,sizeof(_di)); _di.mask=LVIF_TEXT; _di.iItem=nSelected;
+				  _di.pszText=szDispW; _di.cchTextMax=MAX_PATH+8;
+				  SendMessageW(hWndLocalList, LVM_GETITEMTEXTW, nSelected, (LPARAM)&_di); }
+				if (_wcsicmp(szDispW, szUpDirMaskW) != 0)
+				{
+					bool fDirectory = (szDispW[0] == szPrefixW[0] && szDispW[1] == szPrefixW[1]);
+					if (_this->FileOrFolderExists(hWndRemoteList, std::wstring(szDispW)))
 					{
-						bool fDirectory = (szDispW[0] == szPrefixW[0] && szDispW[1] == szPrefixW[1]);
-						if (_this->FileOrFolderExists(hWndRemoteList, std::wstring(szDispW)))
+						if (_this->m_nConfirmAnswer == CONFIRM_YES || _this->m_nConfirmAnswer == CONFIRM_NO)
 						{
-							if (_this->m_nConfirmAnswer == CONFIRM_YES || _this->m_nConfirmAnswer == CONFIRM_NO)
-							{
-								wchar_t szMes[MAX_PATH + 96];
-								if (fDirectory)
-									_snwprintf_s(szMes, MAX_PATH+96, _TRUNCATE, L"%s < %s >\n%s", sz_H71, szSelW, sz_H72);
-								else
-									_snwprintf_s(szMes, MAX_PATH+96, _TRUNCATE, L"%s < %s >\n%s", sz_H17, szSelW, sz_H38);
-								_this->DoFTConfirmDialog(fDirectory ? sz_H101 : sz_H39, szMes);
-								if (_this->m_nConfirmAnswer == CONFIRM_NO)
-									continue;
-								if (_this->m_nConfirmAnswer == CONFIRM_NOALL)
-									break;
-							}
+							wchar_t szMes[MAX_PATH + 96];
+							if (fDirectory)
+								_snwprintf_s(szMes, MAX_PATH+96, _TRUNCATE, L"%s < %s >\n%s", sz_H71, szSelW, sz_H72);
+							else
+								_snwprintf_s(szMes, MAX_PATH+96, _TRUNCATE, L"%s < %s >\n%s", sz_H17, szSelW, sz_H38);
+							_this->DoFTConfirmDialog(fDirectory ? sz_H101 : sz_H39, szMes);
+							if (_this->m_nConfirmAnswer == CONFIRM_NO)
+								continue;
+							if (_this->m_nConfirmAnswer == CONFIRM_NOALL)
+								break;
 						}
-						_this->m_FilesList.push_back(nSelected);
 					}
+					_this->m_FilesList.push_back(nSelected);
 				}
 			}
-			{WCHAR dbg[256]; _snwprintf_s(dbg,256,_TRUNCATE,L"IDC_UPLOAD_B: m_FilesList.size()=%d (nSelCount=%d)\n",(int)_this->m_FilesList.size(),nSelCount); OutputDebugStringW(dbg);}
 			if (_this->m_FilesList.size() == 0) break;
 
 			// Display Status
@@ -5225,6 +5393,7 @@ BOOL CALLBACK FileTransfer::FileTransferDlgProc(  HWND hWnd,  UINT uMsg,  WPARAM
 			{ wchar_t _sws[256]; _snwprintf_s(_sws,256,_TRUNCATE,L"%s %d %s",sz_H41,(int)_this->m_FilesList.size(),sz_H42); _this->SetStatus(_sws); }
 
 			_this->m_nFilesTransfered = 0;
+			_this->m_batchCompleted = _this->m_batchSkipped = 0;
 			_this->m_nFilesToTransfer = _this->m_FilesList.size();
 
 			// Disable buttons
@@ -5267,8 +5436,10 @@ BOOL CALLBACK FileTransfer::FileTransferDlgProc(  HWND hWnd,  UINT uMsg,  WPARAM
 				_this->m_fAbort = false;
 				_this->m_fAborted = false;
 				_this->m_fUserAbortedFileTransfer = false;
-				if (!_this->OfferLocalFileW(szCurrLocalW))
+				if (!_this->OfferLocalFileW(szCurrLocalW)) {
+					++_this->m_batchSkipped;
 					_this->SendFiles(-1, 0);
+				}
 			}
 
 			}
@@ -5300,46 +5471,46 @@ BOOL CALLBACK FileTransfer::FileTransferDlgProc(  HWND hWnd,  UINT uMsg,  WPARAM
 			_this->m_FilesList.clear();
 			nCount = ListView_GetItemCount(hWndRemoteList);
 			_this->m_nConfirmAnswer = CONFIRM_YES;
-			for (nSelected = 0; nSelected < nCount; nSelected++)
+			const bool allSelected = ListView_GetSelectedCount(hWndRemoteList) == static_cast<UINT>(nCount);
+			for (nSelected = allSelected ? 0 : ListView_GetNextItem(hWndRemoteList, -1, LVNI_SELECTED);
+				nSelected >= 0 && nSelected < nCount;
+				nSelected = allSelected ? nSelected + 1 : ListView_GetNextItem(hWndRemoteList, nSelected, LVNI_SELECTED))
 			{
-				if(ListView_GetItemState(hWndRemoteList, nSelected, LVIS_SELECTED) & LVIS_SELECTED)
-				{
-					// Get Unicode filename from lParam
-					LVITEMW ItemW;
-					memset(&ItemW, 0, sizeof(ItemW));
-					ItemW.mask = LVIF_PARAM;
-					ItemW.iItem = nSelected;
-					SendMessageW(hWndRemoteList, LVM_GETITEMW, 0, (LPARAM)&ItemW);
-					std::wstring* pNameW = reinterpret_cast<std::wstring*>(ItemW.lParam & ~(LPARAM)FT_LPARAM_UNREADABLE);
-					if (!pNameW) continue;
-					const WCHAR* szSelW = pNameW->c_str();
+				// Get Unicode filename from lParam
+				LVITEMW ItemW;
+				memset(&ItemW, 0, sizeof(ItemW));
+				ItemW.mask = LVIF_PARAM;
+				ItemW.iItem = nSelected;
+				SendMessageW(hWndRemoteList, LVM_GETITEMW, 0, (LPARAM)&ItemW);
+				std::wstring* pNameW = reinterpret_cast<std::wstring*>(ItemW.lParam & ~(LPARAM)FT_LPARAM_UNREADABLE);
+				if (!pNameW) continue;
+				const WCHAR* szSelW = pNameW->c_str();
 
-					// Display text is "[ name ]" for folders (lParam holds the raw name)
-					WCHAR szDispW[MAX_PATH + 8] = { 0 };
-					{ LVITEMW _di; memset(&_di,0,sizeof(_di)); _di.mask=LVIF_TEXT; _di.iItem=nSelected;
-					  _di.pszText=szDispW; _di.cchTextMax=MAX_PATH+8;
-					  SendMessageW(hWndRemoteList, LVM_GETITEMTEXTW, nSelected, (LPARAM)&_di); }
-					if (_wcsicmp(szDispW, szUpDirMaskW) != 0)
+				// Display text is "[ name ]" for folders (lParam holds the raw name)
+				WCHAR szDispW[MAX_PATH + 8] = { 0 };
+				{ LVITEMW _di; memset(&_di,0,sizeof(_di)); _di.mask=LVIF_TEXT; _di.iItem=nSelected;
+				  _di.pszText=szDispW; _di.cchTextMax=MAX_PATH+8;
+				  SendMessageW(hWndRemoteList, LVM_GETITEMTEXTW, nSelected, (LPARAM)&_di); }
+				if (_wcsicmp(szDispW, szUpDirMaskW) != 0)
+				{
+					bool fDirectory = (szDispW[0] == szPrefixW[0] && szDispW[1] == szPrefixW[1]);
+					if (_this->FileOrFolderExists(hWndLocalList, std::wstring(szDispW)))
 					{
-						bool fDirectory = (szDispW[0] == szPrefixW[0] && szDispW[1] == szPrefixW[1]);
-						if (_this->FileOrFolderExists(hWndLocalList, std::wstring(szDispW)))
+						if (_this->m_nConfirmAnswer == CONFIRM_YES || _this->m_nConfirmAnswer == CONFIRM_NO)
 						{
-							if (_this->m_nConfirmAnswer == CONFIRM_YES || _this->m_nConfirmAnswer == CONFIRM_NO)
-							{
-								wchar_t szMes[MAX_PATH + 96];
-								if (fDirectory)
-									_snwprintf_s(szMes, MAX_PATH+96, _TRUNCATE, L"%s < %s >\n\n%s", sz_H73, szSelW, sz_H72);
-								else
-									_snwprintf_s(szMes, MAX_PATH+96, _TRUNCATE, L"%s < %s >\n\n%s", sz_H17, szSelW, sz_H43);
-								_this->DoFTConfirmDialog(fDirectory ? sz_H101 : sz_H39, szMes);
-								if (_this->m_nConfirmAnswer == CONFIRM_NO)
-									continue;
-								if (_this->m_nConfirmAnswer == CONFIRM_NOALL)
-									break;
-							}
+							wchar_t szMes[MAX_PATH + 96];
+							if (fDirectory)
+								_snwprintf_s(szMes, MAX_PATH+96, _TRUNCATE, L"%s < %s >\n\n%s", sz_H73, szSelW, sz_H72);
+							else
+								_snwprintf_s(szMes, MAX_PATH+96, _TRUNCATE, L"%s < %s >\n\n%s", sz_H17, szSelW, sz_H43);
+							_this->DoFTConfirmDialog(fDirectory ? sz_H101 : sz_H39, szMes);
+							if (_this->m_nConfirmAnswer == CONFIRM_NO)
+								continue;
+							if (_this->m_nConfirmAnswer == CONFIRM_NOALL)
+								break;
 						}
-						_this->m_FilesList.push_back(nSelected);
 					}
+					_this->m_FilesList.push_back(nSelected);
 				}
 			}
 			if (_this->m_FilesList.size() == 0) break;
@@ -5349,6 +5520,7 @@ BOOL CALLBACK FileTransfer::FileTransferDlgProc(  HWND hWnd,  UINT uMsg,  WPARAM
 			{ wchar_t _sws2[256]; _snwprintf_s(_sws2,256,_TRUNCATE,L"%s %d %s",sz_H44,(int)_this->m_FilesList.size(),sz_H45); _this->SetStatus(_sws2); }
 
 			_this->m_nFilesTransfered = 0;
+			_this->m_batchCompleted = _this->m_batchSkipped = 0;
 			_this->m_nFilesToTransfer = _this->m_FilesList.size();
 
 			// Disable buttons
@@ -6426,12 +6598,12 @@ void FileTransfer::DoUploadFile(LPCWSTR szLocalPath, LPCWSTR szRemotePath)
 
 	if (!szLocalPath || szLocalPath[0] == L'\0') {
 		g_fHeadlessUpload = false;
-		MessageBoxW(NULL, L"Local path is empty", L"Upload Error", MB_OK | MB_ICONERROR);
+		MessageBoxW(NULL, UploadText(IDS_UPLOAD_LOCAL, L"Local path is empty").c_str(), UploadText(IDS_UPLOAD_ERROR, L"Upload Error").c_str(), MB_OK | MB_ICONERROR);
 		return;
 	}
 	if (!szRemotePath || szRemotePath[0] == L'\0') {
 		g_fHeadlessUpload = false;
-		MessageBoxW(NULL, L"Remote path is empty", L"Upload Error", MB_OK | MB_ICONERROR);
+		MessageBoxW(NULL, UploadText(IDS_UPLOAD_REMOTE, L"Remote path is empty").c_str(), UploadText(IDS_UPLOAD_ERROR, L"Upload Error").c_str(), MB_OK | MB_ICONERROR);
 		return;
 	}
 
@@ -6439,8 +6611,8 @@ void FileTransfer::DoUploadFile(LPCWSTR szLocalPath, LPCWSTR szRemotePath)
 	if (GetFileAttributesW(szLocalPath) == INVALID_FILE_ATTRIBUTES) {
 		g_fHeadlessUpload = false;
 		WCHAR msg[512];
-		_snwprintf_s(msg, 512, _TRUNCATE, L"Local file not found:\n%s", szLocalPath);
-		MessageBoxW(NULL, msg, L"Upload Error", MB_OK | MB_ICONERROR);
+		_snwprintf_s(msg, 512, _TRUNCATE, UploadText(IDS_UPLOAD_MISSING, L"Local file not found:\n%s").c_str(), szLocalPath);
+		MessageBoxW(NULL, msg, UploadText(IDS_UPLOAD_ERROR, L"Upload Error").c_str(), MB_OK | MB_ICONERROR);
 		return;
 	}
 
@@ -6467,7 +6639,7 @@ void FileTransfer::DoUploadFile(LPCWSTR szLocalPath, LPCWSTR szRemotePath)
 
 		if (!m_fFTAllowed) {
 			g_fHeadlessUpload = false;
-			MessageBoxW(NULL, L"File transfer permission not granted by server.\nTimeout after 10 seconds.", L"Upload Error", MB_OK | MB_ICONERROR);
+			MessageBoxW(NULL, UploadText(IDS_UPLOAD_DENIED, L"File transfer permission not granted by server.\nTimeout after 10 seconds.").c_str(), UploadText(IDS_UPLOAD_ERROR, L"Upload Error").c_str(), MB_OK | MB_ICONERROR);
 			return;
 		}
 	}
@@ -6532,13 +6704,13 @@ void FileTransfer::DoUploadFile(LPCWSTR szLocalPath, LPCWSTR szRemotePath)
 
 	// Show completion status
 	if (m_fAbort) {
-		MessageBoxW(NULL, L"Upload was aborted.", L"Upload Status", MB_OK | MB_ICONWARNING);
+		MessageBoxW(NULL, UploadText(IDS_UPLOAD_ABORT, L"Upload was aborted.").c_str(), UploadText(IDS_UPLOAD_STATUS, L"Upload Status").c_str(), MB_OK | MB_ICONWARNING);
 	} else if (m_fFileUploadError) {
-		MessageBoxW(NULL, L"Upload failed with errors.", L"Upload Status", MB_OK | MB_ICONERROR);
+		MessageBoxW(NULL, UploadText(IDS_UPLOAD_FAILED, L"Upload failed with errors.").c_str(), UploadText(IDS_UPLOAD_STATUS, L"Upload Status").c_str(), MB_OK | MB_ICONERROR);
 	} else {
 		WCHAR msg[512];
-		_snwprintf_s(msg, 512, _TRUNCATE, L"Upload completed successfully!\n\nLocal: %s\nRemote: %s", szLocalPath, szRemotePath);
-		MessageBoxW(NULL, msg, L"Upload Complete", MB_OK | MB_ICONINFORMATION);
+		_snwprintf_s(msg, 512, _TRUNCATE, UploadText(IDS_UPLOAD_SUCCESS, L"Upload completed successfully!\n\nLocal: %s\nRemote: %s").c_str(), szLocalPath, szRemotePath);
+		MessageBoxW(NULL, msg, UploadText(IDS_UPLOAD_COMPLETE, L"Upload Complete").c_str(), MB_OK | MB_ICONINFORMATION);
 	}
 	// Caller will disconnect
 }

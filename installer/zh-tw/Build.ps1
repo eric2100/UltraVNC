@@ -49,13 +49,6 @@ if (!$Dependencies) {
 $Dependencies = (Resolve-Path -LiteralPath $Dependencies).Path
 
 Invoke-BuildTool 'git' @('-C', $repo, 'submodule', 'update', '--init', '--', '3rdparty/noVNC')
-$noVnc = Join-Path $repo '3rdparty\noVNC'
-$noVncPatch = Join-Path $PSScriptRoot 'noVNC.patch'
-& git -C $noVnc apply --reverse --check $noVncPatch 2>$null
-if ($LASTEXITCODE -ne 0) {
-    Invoke-BuildTool 'git' @('-C', $noVnc, 'apply', $noVncPatch)
-}
-
 $rebuilt = [ordered]@{
     'vncviewer\vncviewer.vcxproj' = @('vncviewer\x64\Release\vncviewer.exe', 'vncviewer.exe')
     'winvnc\winvnc\winvnc.vcxproj' = @('winvnc\winvnc\x64\Release\winvnc.exe', 'winvnc.exe')

@@ -1683,6 +1683,8 @@ void ClientConnection::CreateDisplay()
 			}
 			AppendMenu(m_hPopupMenuClipboard, MF_POPUP, (UINT_PTR)m_hPopupMenuClipboardFormats, menuLabel(IDS_VIEWER_SYSMENU_AUTOMATICALLY_SYNCHRONIZED_FORMATS, L"Automatically Synchronized Formats"));
 			AppendMenu(m_hPopupMenuClipboard, MF_SEPARATOR, NULL, NULL);
+			AppendMenu(m_hPopupMenuClipboard, MF_STRING, ID_CLIPBOARD_ENABLE_FILES, menuLabel(IDS_PASTE_ENABLE, L"Ctrl+V sends files directly (this session)"));
+			AppendMenu(m_hPopupMenuClipboard, MF_STRING, ID_CLIPBOARD_PASTE_FILES, menuLabel(IDS_PASTE_NOW, L"Paste files to remote folder..."));
 			AppendMenu(m_hPopupMenuClipboard, MF_STRING, ID_CLIPBOARD_SEND,		menuLabel(IDS_VIEWER_SYSMENU_SEND_ALL_FORMATS_NOW, L"Send All Formats Now..."));
 			AppendMenu(m_hPopupMenuClipboard, MF_STRING, ID_CLIPBOARD_RECV,		menuLabel(IDS_VIEWER_SYSMENU_REQUEST_ALL_FORMATS_NOW, L"Request All Formats Now..."));
 		}
@@ -1809,6 +1811,10 @@ void ClientConnection::UpdateMenuItems()
 				  ID_AUTOSCALING,
 				  MF_BYCOMMAND | (m_opts->m_fAutoScaling ? MF_CHECKED :MF_UNCHECKED));
 
+	const bool allowFilePaste = m_fServerKnowsFileTransfer && !m_opts->m_ViewOnly && !m_opts->m_DisableClipboard && m_pFileTransfer;
+	EnableMenuItem(m_hPopupMenuClipboard, ID_CLIPBOARD_ENABLE_FILES, MF_BYCOMMAND | (allowFilePaste ? MF_ENABLED : MF_GRAYED));
+	EnableMenuItem(m_hPopupMenuClipboard, ID_CLIPBOARD_PASTE_FILES, MF_BYCOMMAND | (allowFilePaste && IsClipboardFormatAvailable(CF_HDROP) ? MF_ENABLED : MF_GRAYED));
+	CheckMenuItem(m_hPopupMenuClipboard, ID_CLIPBOARD_ENABLE_FILES, MF_BYCOMMAND | (m_pFileTransfer && m_pFileTransfer->pasteShortcut ? MF_CHECKED : MF_UNCHECKED));
 	// clipboard menu
 	CheckMenuItem(m_hPopupMenuClipboard,
 				  ID_ENABLE_CLIPBOARD,
@@ -3496,10 +3502,24 @@ void ClientConnection::Authenticate(std::vector<CARD32>& current_auth)
 	return;
 }
 
+static std::wstring ViewerPrompt(UINT id, LPCWSTR fallback)
+{
+    wchar_t text[256];
+    if (LoadStringW(m_hInstResDLL, id, text, _countof(text)))
+        return text;
+    return fallback;
+}
+
+static void SetViewerStatusText(HWND window, int control, HINSTANCE resources, UINT id, LPCWSTR fallback)
+{
+    wchar_t text[256];
+    SetDlgItemTextW(window, control, LoadStringW(resources, id, text, _countof(text)) ? text : fallback);
+}
+
 void ClientConnection::AuthSecureVNCPlugin()
 {
 	if (m_pIntegratedPluginInterface==NULL) {
-		if (m_hwndStatus)SetDlgItemTextW(m_hwndStatus,IDC_STATUS,L"SecureVNC Plugin authentication failed (SecureVNC Plugin interface available)");
+		if (m_hwndStatus)SetDlgItemTextW(m_hwndStatus,IDC_STATUS,ViewerPrompt(IDS_VIEWER_SECURE_FAILED, L"SecureVNC Plugin authentication failed (SecureVNC Plugin interface available)").c_str());
 		SetEvent(KillEvent);
 		throw ErrorException(L"SecureVNC Plugin authentication failed (no plugin interface available)");
 	}
@@ -3614,7 +3634,7 @@ void ClientConnection::AuthSecureVNCPlugin()
 
 	if (bCancel) {
 		// cancelled
-		if (m_hwndStatus)SetDlgItemTextW(m_hwndStatus,IDC_STATUS,L"Authentication cancelled");
+		if (m_hwndStatus)SetViewerStatusText(m_hwndStatus, IDC_STATUS, m_hInstResDLL, IDS_VIEWER_AUTH_CANCELLED, L"Authentication cancelled");
 		SetEvent(KillEvent);
 		Pressed_Cancel = true;
 		throw CancelException(L"Authentication cancelled");
@@ -3632,7 +3652,7 @@ void ClientConnection::AuthSecureVNCPlugin()
 void ClientConnection::AuthSecureVNCPlugin_old()
 {
 	if (!m_pIntegratedPluginInterface) {
-		if (m_hwndStatus)SetDlgItemTextW(m_hwndStatus,IDC_STATUS,L"SecureVNC Plugin authentication failed (SecureVNC Plugin interface available)");
+		if (m_hwndStatus)SetDlgItemTextW(m_hwndStatus,IDC_STATUS,ViewerPrompt(IDS_VIEWER_SECURE_FAILED, L"SecureVNC Plugin authentication failed (SecureVNC Plugin interface available)").c_str());
 		SetEvent(KillEvent);
 		throw ErrorException(L"SecureVNC Plugin authentication failed (no plugin interface available)");
 	}
@@ -3680,9 +3700,9 @@ void ClientConnection::AuthSecureVNCPlugin_old()
 					bTriedNoPassword = true;
 					if (m_hwndStatus)SetDlgItemTextW(m_hwndStatus,IDC_STATUS,L"WARNING: Server should be upgraded");
 					Sleep(3000);
-					if (m_hwndStatus)SetDlgItemTextW(m_hwndStatus,IDC_STATUS,L"Using the vncpasswd as encryption key");
+					if (m_hwndStatus)SetViewerStatusText(m_hwndStatus, IDC_STATUS, m_hInstResDLL, IDS_VIEWER_KEY_WARNING, L"Using the vncpasswd as encryption key");
 					Sleep(3000);
-					if (m_hwndStatus)SetDlgItemTextW(m_hwndStatus,IDC_STATUS,L"is not save. Password can be hacked!");
+					if (m_hwndStatus)SetViewerStatusText(m_hwndStatus, IDC_STATUS, m_hInstResDLL, IDS_VIEWER_KEY_RISK, L"is unsafe. Your password could be cracked!");
 					AuthDialog ad;
 					//adzm 2010-05-12 - passphrase
 					ad.m_bPassphraseMode = bPassphraseRequired;
@@ -3719,7 +3739,7 @@ void ClientConnection::AuthSecureVNCPlugin_old()
 			WriteExact((char*)pResponseData, nResponseLength);
 
 			if (m_pIntegratedPluginInterface) {
-				if (m_hwndStatus)SetDlgItemTextW(m_hwndStatus,IDC_PLUGIN_STATUS,L"Encryption initialized.");
+				if (m_hwndStatus)SetViewerStatusText(m_hwndStatus, IDC_PLUGIN_STATUS, m_hInstResDLL, IDS_VIEWER_ENCRYPTION_READY, L"Encryption initialized.");
 			}
 
 			m_pIntegratedPluginInterface->FreeMemory(pResponseData);
@@ -3730,7 +3750,7 @@ void ClientConnection::AuthSecureVNCPlugin_old()
 
 	if (bCancel) {
 		// cancelled
-		if (m_hwndStatus)SetDlgItemTextW(m_hwndStatus,IDC_STATUS,L"Authentication cancelled");
+		if (m_hwndStatus)SetViewerStatusText(m_hwndStatus, IDC_STATUS, m_hInstResDLL, IDS_VIEWER_AUTH_CANCELLED, L"Authentication cancelled");
 		SetEvent(KillEvent);
 		Pressed_Cancel = true;
 		throw CancelException(L"Authentication cancelled");
@@ -5152,6 +5172,7 @@ void ClientConnection::Createdib()
 void ClientConnection::KillThread()
 {
 	CancelClipboardRetry();
+	if (m_pFileTransfer) m_pFileTransfer->m_remoteFTCapabilities = 0;
 	ResetWheelInput();
 	m_bKillThread = true;
 	m_running = false;
@@ -5174,6 +5195,8 @@ void ClientConnection::KillThread()
 void ClientConnection::SuspendThread()
 {
 	CancelClipboardRetry();
+	if (m_pFileTransfer)
+		m_pFileTransfer->ResetPasteSession();
 	ResetWheelInput();
 	m_bKillThread = true;
 	m_running = false;
@@ -5796,6 +5819,32 @@ inline void ClientConnection::ProcessKeyEvent(int virtKey, DWORD keyData)
 {
     bool down = ((keyData & 0x80000000l) == 0);
 
+    // A remote copy must supersede a previous local file selection, even
+    // when the remote clipboard format is unsupported by this Viewer.
+    if (down && m_pFileTransfer && (virtKey == 'C' || virtKey == 'X') &&
+        (GetKeyState(VK_CONTROL) & 0x8000))
+        m_pFileTransfer->ignoreSequence = GetClipboardSequenceNumber();
+    if (virtKey == 'V' && m_pFileTransfer) {
+        if (m_pFileTransfer->pasteKeySequence) {
+            if (!down) {
+                if (m_pFileTransfer->pasteKeySequence == GetClipboardSequenceNumber()) {
+                    if (PostMessage(m_hwndMain, WM_SYSCOMMAND, ID_CLIPBOARD_PASTE_FILES, 0))
+                        m_pFileTransfer->shortcutSequence = m_pFileTransfer->pasteKeySequence;
+                }
+                m_pFileTransfer->pasteKeySequence = 0;
+            }
+            return;
+        }
+        if (down && !(keyData & (1UL << 30)) && m_pFileTransfer->pasteShortcut &&
+            GetClipboardSequenceNumber() != m_pFileTransfer->ignoreSequence &&
+            m_fServerKnowsFileTransfer && !m_opts->m_ViewOnly && !m_opts->m_DisableClipboard &&
+            (GetKeyState(VK_CONTROL) & 0x8000) && !(GetKeyState(VK_MENU) & 0x8000) &&
+            !(GetKeyState(VK_SHIFT) & 0x8000) && IsClipboardFormatAvailable(CF_HDROP)) {
+            m_pFileTransfer->pasteKeySequence = GetClipboardSequenceNumber();
+            return;
+        }
+    }
+
     // if virtkey found in mapping table, send X equivalent
     // else
     //   try to convert directly to ascii
@@ -5930,8 +5979,8 @@ ClientConnection::TypeClipboardAsKeystrokes()
 	}
 	const size_t kMaxChars = 4096;
 	if (text.size() > kMaxChars) {
-		MessageBox(m_hwndcn, _T("The clipboard holds more than 4096 characters - nothing was typed."),
-		           _T("Type Clipboard as Keystrokes"), MB_OK | MB_ICONWARNING);
+		MessageBox(m_hwndcn, ViewerPrompt(IDS_VIEWER_CLIP_LIMIT, L"The clipboard holds more than 4096 characters - nothing was typed.").c_str(),
+		           ViewerPrompt(IDS_VIEWER_CLIP_TITLE, L"Type Clipboard as Keystrokes").c_str(), MB_OK | MB_ICONWARNING);
 		return;
 	}
 
@@ -6523,8 +6572,18 @@ void* ClientConnection::run_undetached(void* arg) {
 			}
             else if (!(/*m_pFileTransfer->m_fFileTransferRunning || m_pTextChat->m_fTextChatRunning ||*/ m_bClosedByUser))
             {
-                throw WarningException(sz_L65);
-                g_ConnectionLossAlreadyReported = true;
+                // Throwing here escapes run_undetached and terminates the
+                // process (no outer catch in omni_thread_wrapper), so the
+                // viewer vanishes silently on any stream error that is not
+                // an exact EndOfStream/10054 match - e.g. the 10053 abort or
+                // decoder failures seen when a server drops again seconds
+                // after a reconnect. Report once instead and fall through to
+                // the shared close/reconnect tail below.
+                if (m_autoReconnect == 0 && !g_ConnectionLossAlreadyReported)
+                {
+                    WarningException(sz_L65).Report();
+                    g_ConnectionLossAlreadyReported = true;
+                }
             }
 			m_bKillThread = true;
 			PostMessage(m_hwndMain, WM_CLOSE, reconnectcounter, 1);
@@ -9078,7 +9137,7 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 							vnclog.Print(2, _T("Snapshot saved: %s\n"), snapshot.getSavedPath());
 						} else if (*snapshot.getError()) {
 							vnclog.Print(0, _T("Snapshot failed: %s\n"), snapshot.getError());
-							MessageBox(hwnd, snapshot.getError(), L"UltraVNC Viewer - Snapshot", MB_OK | MB_ICONERROR);
+							MessageBox(hwnd, snapshot.getError(), ViewerPrompt(IDS_VIEWER_SNAP_TITLE, L"UltraVNC Viewer - Snapshot").c_str(), MB_OK | MB_ICONERROR);
 						}
 						}
 						//if (!_this->m_SWselect)
@@ -9175,11 +9234,11 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 						if (removedVnc || removedMs)
 						{
 							vnclog.Print(0, _T("Cleared saved password(s) from Credential Manager for %s:%d\n"), _this->m_host, _this->m_port);
-							MessageBoxW(hwnd, L"Saved password(s) removed from Credential Manager.", L"UltraVNC Viewer", MB_OK | MB_ICONINFORMATION);
+							MessageBoxW(hwnd, ViewerPrompt(IDS_VIEWER_REMOVED, L"Saved password(s) removed from Credential Manager.").c_str(), L"UltraVNC Viewer", MB_OK | MB_ICONINFORMATION);
 						}
 						else
 						{
-							MessageBoxW(hwnd, L"No saved password was found for this connection.", L"UltraVNC Viewer", MB_OK | MB_ICONINFORMATION);
+							MessageBoxW(hwnd, ViewerPrompt(IDS_VIEWER_NO_PASSWORD, L"No saved password was found for this connection.").c_str(), L"UltraVNC Viewer", MB_OK | MB_ICONINFORMATION);
 						}
 						return 0;
 					}
@@ -9396,17 +9455,15 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 					case ID_XVP_RESET:
 					{
 						if (!_this->m_fServerSupportsXvp) {
-							MessageBox(hwnd, _T("The server does not support the xvp VM power extension."),
+							MessageBox(hwnd, ViewerPrompt(IDS_VIEWER_VM_UNSUPPORTED, L"The server does not support the xvp VM power extension.").c_str(),
 								_T("UltraVNC Viewer"), MB_ICONINFORMATION);
 							return 0;
 						}
-						const wchar_t *action =
-							(LOWORD(wParam) == ID_XVP_SHUTDOWN) ? L"shut down" :
-							(LOWORD(wParam) == ID_XVP_REBOOT) ? L"reboot" : L"reset";
-						wchar_t msg[256];
-						_snwprintf_s(msg, _countof(msg), _TRUNCATE,
-							L"Do you want to %s the remote virtual machine?", action);
-						if (MessageBoxW(hwnd, msg, _T("UltraVNC Viewer - VM Power"),
+						const auto msg =
+							(LOWORD(wParam) == ID_XVP_SHUTDOWN) ? ViewerPrompt(IDS_VIEWER_VM_OFF, L"Do you want to shut down the remote virtual machine?") :
+							(LOWORD(wParam) == ID_XVP_REBOOT) ? ViewerPrompt(IDS_VIEWER_VM_REBOOT, L"Do you want to reboot the remote virtual machine?") :
+							ViewerPrompt(IDS_VIEWER_VM_RESET, L"Do you want to reset the remote virtual machine?");
+						if (MessageBoxW(hwnd, msg.c_str(), ViewerPrompt(IDS_VIEWER_VM_TITLE, L"UltraVNC Viewer - VM Power").c_str(),
 								MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES) {
 							_this->SendXvpMsg((CARD8)(
 								(LOWORD(wParam) == ID_XVP_SHUTDOWN) ? rfbXvpShutdown :
@@ -9423,6 +9480,35 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 						return 0;
 
 						// Modif sf@2002 - File Transfer
+					case ID_CLIPBOARD_ENABLE_FILES:
+						if (_this->m_pFileTransfer && !_this->m_opts->m_ViewOnly && !_this->m_opts->m_DisableClipboard)
+							_this->m_pFileTransfer->pasteShortcut = !_this->m_pFileTransfer->pasteShortcut;
+						return 0;
+					case ID_CLIPBOARD_PASTE_FILES:
+					{
+						auto ft = _this->m_pFileTransfer;
+						DWORD sequence = ft ? ft->shortcutSequence : 0;
+						if (ft) ft->shortcutSequence = 0;
+						if (!ft || !_this->m_running || _this->m_opts->m_DisableClipboard || _this->m_opts->m_ViewOnly ||
+							!_this->m_fServerKnowsFileTransfer || _this->m_opts->m_szUploadLocal[0]) return 0;
+						if (ft->m_fFileTransferRunning || _this->m_pTextChat->m_fTextChatRunning) {
+							MessageBoxW(hwnd, FilePaste::Label(m_hInstResDLL, IDS_PASTE_BUSY, L"Finish the current transfer or chat first.").c_str(), L"UltraVNC", MB_OK);
+							return 0;
+						}
+						FilePaste::Selection copied;
+						if (!FilePaste::Read(hwnd, copied)) {
+							MessageBoxW(hwnd, FilePaste::Label(m_hInstResDLL, IDS_PASTE_INVALID, L"Copy files from one local folder first.").c_str(), L"UltraVNC", MB_ICONWARNING);
+							return 0;
+						}
+						if (sequence && copied.sequence != sequence) return 0;
+						if (sequence && ft->pasteShortcut) ft->directPaste = copied;
+						ft->pasteSelection = std::move(copied);
+						SendMessage(hwnd, WM_SYSCOMMAND, ID_FILETRANSFER, 0);
+						ft->pasteSelection = {};
+						ft->directPaste = {};
+						ft->pasteTargetPending = false;
+						return 0;
+					}
 					case ID_FILETRANSFER:
 						// Check if the Server knows File Transfer
 						if (!_this->m_fServerKnowsFileTransfer)
@@ -9685,6 +9771,7 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 					return 0;
 
 				case WM_KILLFOCUS:
+					if (_this->m_pFileTransfer) _this->m_pFileTransfer->pasteKeySequence = 0;
 					if (!_this->m_running) return 0;
 					if (_this->InFullScreenMode()  && !_this->m_pFileTransfer->m_fFileTransferRunning && !_this->m_pTextChat->m_fTextChatRunning && !_this->m_fOptionsOpen) {
 						SetWindowPos(hwnd, HWND_TOP, 0,0,100,100, SWP_NOMOVE | SWP_NOSIZE| SWP_NOACTIVATE);
@@ -10108,7 +10195,7 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 							vnclog.Print(2, _T("Snapshot saved: %s\n"), snapshot.getSavedPath());
 						} else if (*snapshot.getError()) {
 							vnclog.Print(0, _T("Snapshot failed: %s\n"), snapshot.getError());
-							MessageBox(hwnd, snapshot.getError(), L"UltraVNC Viewer - Snapshot", MB_OK | MB_ICONERROR);
+							MessageBox(hwnd, snapshot.getError(), ViewerPrompt(IDS_VIEWER_SNAP_TITLE, L"UltraVNC Viewer - Snapshot").c_str(), MB_OK | MB_ICONERROR);
 						}
 					}
 					return 0;
@@ -10566,6 +10653,7 @@ LRESULT CALLBACK ClientConnection::WndProchwnd(HWND hwnd, UINT iMsg, WPARAM wPar
 
 				// Cacnel modifiers when we lose focus
 			case WM_KILLFOCUS:
+					if (_this->m_pFileTransfer) _this->m_pFileTransfer->pasteKeySequence = 0;
 				{
 					if (!_this->m_running) return 0;
 					if (_this->InFullScreenMode())

@@ -2057,10 +2057,12 @@ bool PropertiesDialog::onCommand( int command, HWND hwnd, int subcommand)
 		if (showLocalizedUi) {
 			char language[16]{};
 			GetPrivateProfileStringA("admin", "Language", "en", language, sizeof(language), configFile);
-			const LANGID langId = _stricmp(language, "zhtw") == 0
-				? MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_TRADITIONAL)
-				: MAKELANGID(LANG_NEUTRAL, SUBLANG_NEUTRAL);
-			showLocalizedUi(hwnd, langId);
+			wchar_t locale[LOCALE_NAME_MAX_LENGTH] = {};
+            MultiByteToWideChar(CP_ACP, 0, language, -1, locale, _countof(locale));
+            if (!_stricmp(language, "zhtw")) wcscpy_s(locale, L"zh-TW");
+            else if (!_stricmp(language, "zhcn")) wcscpy_s(locale, L"zh-CN");
+            const LANGID langId = LANGIDFROMLCID(LocaleNameToLCID(locale, 0));
+            showLocalizedUi(hwnd, langId);
 		}
 		else {
 			showUi(hwnd);

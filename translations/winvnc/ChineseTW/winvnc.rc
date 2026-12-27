@@ -482,7 +482,7 @@ IDR_WEBVIEWER_VENDOR_PAKO_LIB_ZLIB_ZSTREAM_JS JS                      "../../../
 // HTML
 //
 
-IDR_WEBVIEWER_INDEX_HTML HTML                    "res/webviewer_index_zh_tw.html"
+IDR_WEBVIEWER_INDEX_HTML HTML                    "res/webviewer_index.html"
 
 
 #ifndef APSTUDIO_INVOKED
@@ -761,6 +761,11 @@ BEGIN
     IDS_SETTINGS_BLANK_WIN10                 "依檢視器要求關閉螢幕（需 Windows 10 組建 19041 以上）"
     IDS_SETTINGS_BLANK_WIN8                  "Windows 8 不支援依檢視器要求關閉螢幕"
     IDS_SETTINGS_DDENGINE_RESTART            "DDEngine（變更後須重新啟動）"
+    IDS_RULE_ADD "UltraVNC 伺服器 - 新增 IPv4 存取規則"
+    IDS_RULE_ACTION "動作"
+    IDS_RULE_COLUMN "規則"
+    IDS_RULE_MISSING "請先選擇動作。"
+    IDS_RULE_INVALID "請輸入有效的 IP 位址。"
     IDS_SETTINGS_RULE_ACCEPT                 "接受"
     IDS_SETTINGS_RULE_QUERY                  "詢問"
     IDS_SETTINGS_RULE_REJECT                 "拒絕"
@@ -888,7 +893,7 @@ BEGIN
     CONTROL         "伺服器發起的連線需要認證",IDC_REVERSEAUTH,
                     "Button",BS_AUTOCHECKBOX | BS_MULTILINE | WS_TABSTOP,13,74,266,16
     GROUPBOX        "反向連線",IDC_STATIC,7,7,344,88
-    CONTROL         "允許橋接連線（中斷需要5秒）",IDC_CHECKBRIDGE,
+    CONTROL         "允許橋接連線（斷線需 5 秒）",IDC_CHECKBRIDGE,
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,13,115,161,10
     GROUPBOX        "橋接",IDC_STATIC,7,101,314,29
 END
