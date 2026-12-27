@@ -1,0 +1,69 @@
+name: Publish tested dev.2 installer
+on:
+  push:
+    branches: [qa/zh-tw-live-1847-windows]
+    paths: ['.github/workflows/publish-1847-dev2.yml']
+permissions: {}
+jobs:
+  publish:
+    if: github.repository == 'eric2100/UltraVNC' && github.ref == 'refs/heads/qa/zh-tw-live-1847-windows' && github.actor == 'eric2100'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: eric2100/UltraVNC
+      SOURCE: "91768f1e61c13287119ecf402a532930ceb43363"
+      TEST_RUN: "52124790818"
+      TEST_SHA: "85ec19e04beff01ebb076e940a8b945685e013b0"
+      ARTIFACT: "17983581878"
+      DIGEST: "4d434ab5ed4beca31b1cb08d2a1ff496b96d956b6c924a755c35b9b795ef884d"
+      TAG: v1.8.4.7-dev.2
+      ASSET: UltraVNC-1.8.4.7-dev.2-x64-zh-TW-Enhanced-Setup.exe
+    steps:
+      - name: Check release commit and exact completed Actions run
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/commits/zh-tw-enhanced --jq .sha)" = "$SOURCE"
+          gh api "repos/$GH_REPO/actions/runs/$TEST_RUN" | jq -e --arg expected "$TEST_SHA" '.status=="completed" and .conclusion=="success" and .head_sha==$expected and .path==".github/workflows/windows-live.yml" and .run_attempt==1 and .head_branch=="qa/zh-tw-live-1847-windows"'
+          gh api "repos/$GH_REPO/actions/runs/$TEST_RUN/jobs" | jq -e '.jobs | length==2 and all(.conclusion=="success")'
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT" | jq -e --arg id "$TEST_RUN" '(.workflow_run.id|tostring)==$id and .name==("installer-"+$id+"-1") and .expired==false'
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT/zip" > installer.zip
+          test "$(unzip -Z1 installer.zip)" = "$ASSET"
+          unzip -p installer.zip "$ASSET" > "$ASSET"
+          echo "$DIGEST  $ASSET" | sha256sum --check
+      - name: Publish the single verified installer as a prerelease
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          這是以 UltraVNC 1.8.4.7 開發版為基礎的非官方繁體中文版，延續前版整合的 #448 至 #453。請下載下方唯一的 x64 安裝程式。舊版檢查器無法辨識含版次的新檔名，第一次請手動下載。安裝程式未加數位簽章。
+          
+          ### 這次修了什麼
+          
+          - 修正貼上或拖曳傳檔時，小進度視窗反覆要求傳輸權限，可能造成傳輸中斷的問題。
+          - 修正檔案總管延後提供剪貼簿資料時，Viewer 可能忽略 Ctrl+V 的問題。傳送前仍會檢查剪貼簿來源。
+          - 背景更新不再要求設定主控台編碼。確認服務和連接埠恢復後，安裝視窗會自動關閉。失敗或逾時仍會顯示提示。
+          - 版本號和安裝檔名都包含 dev.2，更新檢查也能辨識含版次的檔名。
+          
+          ### 怎麼更新、貼上檔案
+          
+          1. 本機 Viewer 和遠端 Server 請使用同一版。在已安裝 UltraVNC 服務的被控端以系統管理員身分執行安裝程式，選「遠端更新部署」→「開始更新」並確認。連線會中斷，請稍候再重新連線。
+          2. 在遠端檔案總管開啟要接收檔案的本機磁碟資料夾，讓它保持在最前面。建議使用單一分頁。
+          3. 在 Viewer 左上角的「剪貼簿」勾選「Ctrl+V 直接傳送檔案」。每次重新連線都要再勾選，兩端須允許剪貼簿及檔案傳輸。
+          4. 在本機檔案總管選取檔案或資料夾，按 Ctrl+C。切回 Viewer，按 Ctrl+V。右下角會顯示進度。無法確認目的地時會開啟完整傳檔視窗。遠端傳回本機請用檔案傳輸視窗。
+          
+          ### 本安裝包的雙機實測
+          
+          [GitHub Actions 的兩台 Windows 測試機](https://github.com/eric2100/UltraVNC/actions/runs/52124790818) 透過隔離的加密通道連線。
+          
+          - 從 1.8.4.6-dev.4 升級。按下確認後，原連線中斷，背景更新、服務重啟與視窗關閉都不需再次操作。已核對 15 個更新檔、舊版備份和 8 項設定。
+          - 同一次連線先上傳再下載 1,024 個檔案，每個方向 90 MiB（94,371,840 位元組）。所有檔案的 SHA-256 相符，後續 1 MiB 雙向傳輸也成功。
+          - 在檔案總管實際複製兩個檔案，再複製一個含中文檔名的資料夾。兩次 Ctrl+V 都只顯示小進度窗，目的地檔案比對相符。
+          
+          安裝程式 SHA-256 為 `4d434ab5ed4beca31b1cb08d2a1ff496b96d956b6c924a755c35b9b795ef884d`。
+          NOTES
+          gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" | jq -e --arg ref "refs/tags/$TAG" 'all(.ref != $ref)'
+          gh release create "$TAG" "$ASSET" --target "$SOURCE" --prerelease --title 'UltraVNC 1.8.4.7-dev.2 x64 繁體中文｜非官方・流浪翰自製加強版' --notes-file notes.md
+          gh api "repos/$GH_REPO/releases/tags/$TAG" | jq -e --arg file "$ASSET" --arg digest "sha256:$DIGEST" '.prerelease and (.draft|not) and (.assets|length==1) and .assets[0].name==$file and .assets[0].digest==$digest'
