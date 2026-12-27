@@ -17,8 +17,8 @@ $old = Get-Installer 'v1.8.4.6-dev.4' 'UltraVNC-1.8.4.6-dev-x64-zh-TW-Enhanced-S
 if ($old -ne 'ADB576FB8A6A5D3DFBFEF4DC045C6E7E4794EEFDA41C34D14C2F47DE683BAA32') { throw 'Old release changed' }
 # The candidate is a Git blob in this fork. No installer is committed to
 # the source tree. Once released, reruns can fetch the same pinned bytes.
-$blob='1671d6fee25097ac356458aacaef1ee40d32b402'
-$digest='9a4433c49bb8ece3daa3d56dd3d42d7114907cd518890102cda896a824eacca7'
+$blob='d1226b21de004d6b36309db4ae2710133270cef4'
+$digest='19020db126f1adbb6b29bada6642696edde8a3e0d415b171712352bf6aa8f25e'
 $file='UltraVNC-1.8.4.7-dev.2-x64-zh-TW-Enhanced-Setup.exe'
 $endpoint="https://api.github.com/repos/eric2100/UltraVNC/git/blobs/$blob"
 try {

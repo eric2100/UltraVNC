@@ -134,6 +134,43 @@ async def keepalive():
         await a.sleep(4)
         await send(b'.')
 
+async def paste_session(conn):
+    """New desktop session, no file manager or clipboard shared between VMs."""
+    if SERVER:
+        verify=spawn(execute(sys.executable, '-u', 'paste.py', 'server'))
+        await wait_flag(verify,'paste-ready.flag')
+        wire=spawn(session(conn,3))
+        await send(b'P')
+        await wait_flag(verify,'paste-files.flag')
+        stamp('Verified the pasted files on the server')
+        await send(b'F')
+        await verify
+        if not Path('paste-received.flag').exists(): raise RuntimeError('Server did not verify pasted folder')
+        await send(b'Y')
+        await expect(b'Z')
+        await a.wait_for(wire,25)
+    else:
+        await expect(b'P')
+        accepted=a.get_running_loop().create_future()
+        def attach(r,w):
+            if accepted.done():
+                w.close()
+                return
+            accepted.set_result((r,w))
+            listener.close()
+        listener=await a.start_server(attach,HOST,PORT,family=socket.AF_INET)
+        async with listener:
+            wire=spawn(session(conn,3,accepted))
+            proc=spawn(execute(sys.executable, '-u','paste.py', 'viewer'))
+            await expect(b'F')
+            Path('paste-files.flag').touch()
+            await expect(b'Y')
+            Path('paste-confirmed.flag').touch()
+            await proc
+            await a.wait_for(wire,25)
+        await send(b'Z')
+    stamp('PASS direct Ctrl+V from Viewer to foreground remote Explorer, files and folder')
+
 async def scenario(conn):
     global ctl_out,ctl_in,lock
     lock=a.Lock()
@@ -180,8 +217,10 @@ async def scenario(conn):
         await send(b'D')
         await expect(b'V')
         await send(b'K')
-    keep.cancel()
     stamp('PASS remote update, new desktop, 90 MiB each way and final small file transfers')
+    await a.sleep(3)
+    await a.wait_for(paste_session(conn), 390)
+    keep.cancel()
     await a.sleep(2)
 
 async def exercise(conn):

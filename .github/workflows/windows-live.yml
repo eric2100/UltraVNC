@@ -20,10 +20,10 @@ jobs:
         include:
           - role: server
             peer: viewer
-            image: windows-2022
+            image: windows-2025
           - role: viewer
             peer: server
-            image: windows-2022
+            image: windows-2025
     defaults:
       run:
         working-directory: tests/zh-tw-live
@@ -72,7 +72,7 @@ jobs:
         with:
           name: public-${{ matrix.peer }}-${{ env.PAIR }}
           path: tests/zh-tw-live/peer
-      - name: Install, update with live Viewer attached, reconnect, transfer 90 MiB both ways
+      - name: Remote deployment, bidirectional 90 MiB and Explorer Ctrl+V
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
