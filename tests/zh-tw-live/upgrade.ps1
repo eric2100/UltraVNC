@@ -277,11 +277,14 @@ try {
     $uiWait=[Diagnostics.Stopwatch]::StartNew()
     while (!$wizard.HasExited -and $uiWait.Elapsed.TotalSeconds -lt 18) {
         $ui=@((Get-TestButtons).Caption)
-        if ($ui -match '^完成') { $finish=$true; break }
+        if ($ui -match '^完成') { $finish=$true }
         if ($ui -match '^返回安裝選項') { throw 'Wizard reports failure despite service restart' }
         Start-Sleep -Milliseconds 300
     }
-    if (!$wizard.HasExited -and !$finish) { throw "Wizard not at success page: $($ui -join ' / ')" }
+    if (!$wizard.HasExited) { throw "Wizard still needs attention: $($ui -join ' / ')" }
+    if (!(Select-String -LiteralPath $log -SimpleMatch 'Remote update READY. Closing the completed wizard.' -Quiet)) {
+        throw 'Could not verify READY-triggered automatic wizard exit'
+    }
     [ordered]@{
         originalPid=$oldPid; updatedPid=$newPid; originalVersion='1.8.4.6'; updatedVersion=(Get-Version47 $binary)
         start=$start.ToString('o'); confirmed=$confirmed.ToString('o'); disconnected=$lost.ToString('o')
