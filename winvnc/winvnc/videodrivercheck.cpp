@@ -184,7 +184,7 @@ CheckVideoDriver(bool Box)
 				//m_hrootdc = CreateDC("DISPLAY",deviceName,NULL,NULL);	
 				//if (m_hrootdc) DeleteDC(m_hrootdc);
 				}
-				else if(Box) MessageBoxSecure(NULL,"Driver not found: Perhaps you need to reboot after install","Driver Info: Required version 1.00.22",0);
+				else if (Box) MessageBoxSecure(NULL, sz_ID_DRIVER_NOT_FOUND_REBOOT, sz_ID_DRIVER_INFO_REQUIRED_VERSION, 0);
 			}
 	if (hUser32) FreeLibrary(hUser32);	
 	return false;

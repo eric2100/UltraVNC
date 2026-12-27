@@ -58,7 +58,7 @@ function Get-UpdateTarget {
     $serverExe = $Matches.exe
     $oldVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($serverExe)
     $installedVersion = [version]::new($oldVersion.FileMajorPart, $oldVersion.FileMinorPart, $oldVersion.FileBuildPart, $oldVersion.FilePrivatePart)
-    if ($installedVersion -gt [version]'1.8.4.6') { throw '這台電腦已安裝更新的 UltraVNC 伺服器。' }
+    if ($installedVersion -gt [version]'1.8.4.7') { throw '這台電腦已安裝更新的 UltraVNC 伺服器。' }
 
     $service = Get-Service -Name uvnc_service
     if ($service.Status -notin 'Running', 'Stopped') { throw "服務狀態為 $($service.Status)，請稍候再試。" }
@@ -243,7 +243,7 @@ function Install-RemoteUpdate {
         Write-Host '檔案更新完成，正在啟動 UltraVNC 服務。'
         $service.Start()
         Confirm-UpdateService $target $expectedPorts
-        Write-Host "已更新至 1.8.4.6-dev，服務正在執行。備份：$backup"
+        Write-Host "已更新至 1.8.4.7-dev.1，服務正在執行。備份：$backup"
     } catch {
         $updateError = $_
         if ($restartService) {

@@ -613,11 +613,25 @@
 #define IDS_RULE_MISSING 32948
 #define IDS_RULE_INVALID 32949
 
+#define IDS_TW_PWD_VNC_SET                         32951
+#define IDS_TW_PWD_VNC_CHANGE                      32952
+#define IDS_TW_PWD_VIEW_SET                        32953
+#define IDS_TW_PWD_VIEW_CHANGE                     32954
+#define IDS_TW_PWD_ADMIN_SET                       32955
+#define IDS_TW_PWD_ADMIN_CHANGE                    32956
+#define IDS_TW_PWD_EMPTY                           32957
+#define IDS_TW_PWD_MISMATCH                        32958
+#define IDS_TW_CONNECT_SUPPORT                     32959
+#define IDS_TW_REPEATER                            32960
+
+#define IDS_TW_SC_PICK_1                           32961
+#define IDS_TW_SC_PICK_2                           32962
+
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_3D_CONTROLS                     1
 #define _APS_NEXT_RESOURCE_VALUE        213
-#define _APS_NEXT_COMMAND_VALUE         32951
+#define _APS_NEXT_COMMAND_VALUE         32963
 #define _APS_NEXT_CONTROL_VALUE         1391
 #define _APS_NEXT_SYMED_VALUE           101
 #endif

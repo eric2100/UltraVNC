@@ -49,7 +49,7 @@ BEGIN
             VALUE "LegalCopyright", "Copyright © 2002-" STRINGIZE(APS_DATEYEAR) " UltraVNC Team Members. All Rights Reserved."
             VALUE "OriginalFilename", "WinVNC.exe"
             VALUE "ProductName", "UltraVNC Server"
-            VALUE "ProductVersion", APS_FULLVERSION_STR
+            VALUE "ProductVersion", APS_FULLVERSION_STR APS_VIEWER_VERSION_SUFFIX
         END
     END
     BLOCK "VarFileInfo"

@@ -1,4 +1,4 @@
-﻿// This file is part of UltraVNC
+// This file is part of UltraVNC
 // https://github.com/ultravnc/UltraVNC
 // https://uvnc.com/
 //
@@ -21,6 +21,7 @@
 
 #include "ClientConnection.h"
 #include "ViewerBounds.h"
+#include "ViewerText.h"
 #include "SessionDialog.h"
 #include "AuthDialog.h"
 #include "CredentialManager.h"
@@ -789,7 +790,7 @@ void ClientConnection::Run()
 			if (m_hwndStatus) {
 				wchar_t szText[256];
 				_snwprintf_s(szText, 256, _TRUNCATE,
-					L"Connection failed, retrying in %ds (%d attempt(s) left)",
+					ViewerText(IDS_TW_RETRY).c_str(),
 					m_autoReconnect, reconnectcounter);
 				SetDlgItemTextW(m_hwndStatus, IDC_STATUS, szText);
 				UpdateWindow(m_hwndStatus);
@@ -841,6 +842,8 @@ void ClientConnection::Run()
 void ClientConnection::DoConnection(bool reconnect)
 {
 	ResetWheelInput();
+	m_extendedMouseButtons.store(false, std::memory_order_release);
+	m_extButtonMask.store(0, std::memory_order_release);
 	omni_mutex_lock l(m_bitmapdcMutex);
 	if (m_pDSMPlugin->IsEnabled())
 	{
@@ -854,7 +857,7 @@ void ClientConnection::DoConnection(bool reconnect)
 			if (somethingwrong_counter > 50) break;
 		}
 		if (m_hwndStatus)
-			SetDlgItemText(m_hwndStatus, IDC_PLUGIN_STATUS, _T("Encryption**"));
+			SetDlgItemTextW(m_hwndStatus, IDC_PLUGIN_STATUS, ViewerText(IDS_TW_ENCRYPTION).c_str());
 		if (m_hwndStatus) 
 			UpdateWindow(m_hwndStatus);
 	}
@@ -1040,6 +1043,7 @@ void ClientConnection::CreateButtons(BOOL mini,BOOL ultra)
 			{13,ID_BUTTON_TEXTCHAT,TBSTATE_ENABLED,TBSTYLE_BUTTON,0L,13},
 			{14,ID_BUTTON_TYPECLIP,TBSTATE_ENABLED,TBSTYLE_BUTTON,0L,14},
 		};
+		static std::wstring typeClipboardTip = ViewerText(IDS_TW_TOOL_CLIP);
 		static wchar_t*szTips[15] =
 		{
 				sz_L2,
@@ -1056,7 +1060,7 @@ void ClientConnection::CreateButtons(BOOL mini,BOOL ultra)
 				sz_L13,
 				sz_L14,
 				sz_L15,
-			L"Type clipboard as keystrokes (Ctrl+Alt+Shift+V)",
+			typeClipboardTip.data(),
 		};
 		int stdidx;
 		HWND m_hwndTT;
@@ -1280,6 +1284,7 @@ void ClientConnection::CreateButtons(BOOL mini,BOOL ultra)
 			{8,ID_BUTTON_DBUTTON,TBSTATE_ENABLED,TBSTYLE_BUTTON,0L,8},
 			{14,ID_BUTTON_TYPECLIP,TBSTATE_ENABLED,TBSTYLE_BUTTON,0L,9},
 		};
+		static std::wstring typeClipboardTip = ViewerText(IDS_TW_TOOL_CLIP);
 		static wchar_t *szTips[10] =
 		{
 			sz_L2,
@@ -1291,7 +1296,7 @@ void ClientConnection::CreateButtons(BOOL mini,BOOL ultra)
 				sz_L8,
 				sz_L9,
 				sz_L10,
-			L"Type clipboard as keystrokes (Ctrl+Alt+Shift+V)",
+			typeClipboardTip.data(),
 		};
 		int stdidx;
 		HWND m_hwndTT;
@@ -1711,10 +1716,10 @@ void ClientConnection::CreateDisplay()
 		{
  			AppendMenu(m_hPopupMenuKeyboard, MF_STRING, ID_CONN_CTLALTDEL,	_T("Ctrl+Alt+Del"));
 			AppendMenu(m_hPopupMenuKeyboard, MF_STRING, ID_CONN_CTLESC,		_T("Ctrl+Esc"));
-			AppendMenu(m_hPopupMenuKeyboard, MF_STRING, ID_CONN_CTLDOWN,	_T("Ctrl+Down"));
-			AppendMenu(m_hPopupMenuKeyboard, MF_STRING, ID_CONN_CTLUP,		_T("Ctrl+Up"));
-			AppendMenu(m_hPopupMenuKeyboard, MF_STRING, ID_CONN_ALTDOWN,	_T("Alt+Down"));
-			AppendMenu(m_hPopupMenuKeyboard, MF_STRING, ID_CONN_ALTUP,		_T("Alt+Up"));
+			AppendMenu(m_hPopupMenuKeyboard, MF_STRING, ID_CONN_CTLDOWN,	ViewerText(IDS_TW_CTRL_DOWN).c_str());
+			AppendMenu(m_hPopupMenuKeyboard, MF_STRING, ID_CONN_CTLUP,		ViewerText(IDS_TW_CTRL_UP).c_str());
+			AppendMenu(m_hPopupMenuKeyboard, MF_STRING, ID_CONN_ALTDOWN,	ViewerText(IDS_TW_ALT_DOWN).c_str());
+			AppendMenu(m_hPopupMenuKeyboard, MF_STRING, ID_CONN_ALTUP,		ViewerText(IDS_TW_ALT_UP).c_str());
 		}
 		AppendMenu(hsysmenu, MF_POPUP, (UINT_PTR)m_hPopupMenuKeyboard, menuLabel(IDS_VIEWER_SYSMENU_KEYBOARD, L"Keyboard"));
 		// Top level of the window menu, so the Ctrl+Alt+Shift+V accelerator
@@ -2740,21 +2745,9 @@ void ClientConnection::NegotiateProtocolVersion()
 		if (!Pressed_Cancel)
 		{
 		if (m_fUsePlugin && m_pIntegratedPluginInterface == NULL)
-			throw WarningException(L"Connection failed - Error reading Protocol Version\r\n\r\n"
-									L"Possible causes:\r\n"
-									L"- You've forgotten to select a DSMPlugin and the Server uses a DSMPlugin\r\n"
-									L"- The selected DSMPlugin is not compatible with the one running on the Server\r\n"
-									L"- The selected DSMPlugin is not correctly configured (also possibly on the Server)\r\n"
-									L"- The password you've possibly entered is incorrect\r\n"
-									L"- Another viewer using a DSMPlugin is already connected to the Server (more than one is forbidden)\r\n"
-									,1003
-									);
+			throw WarningException(ViewerText(IDS_TW_PROTO_READ_PLUGIN).c_str(),1003);
 		else if (!m_opts->m_fAutoAcceptNoDSM && !m_opts->m_HideEndOfStreamError)
-			throw WarningException(L"Connection failed - End of Stream\r\n\r\n"
-									L"Possible causes:\r\r"
-									L"- Another user is already listening on this ID\r\n"
-									L"- Bad connection\r\n",1004
-									);
+			throw WarningException(ViewerText(IDS_TW_PROTO_END).c_str(),1004);
 		}
 		wchar_t c_str_wide[256];
 		MultiByteToWideChar(CP_UTF8, 0, c.str(), -1, c_str_wide, 256);
@@ -2768,22 +2761,9 @@ void ClientConnection::NegotiateProtocolVersion()
 		if (!Pressed_Cancel)
 		{
 		if (m_fUsePlugin && m_pIntegratedPluginInterface == NULL)
-			throw WarningException(L"Connection failed - Error reading Protocol Version\r\n\n\r"
-									L"Possible causes:\r\r"
-									L"- You've forgotten to select a DSMPlugin and the Server uses a DSMPlugin\r\n"
-									L"- The selected DSMPlugin is not compatible with the one running on the Server\r\n"
-									L"- The selected DSMPlugin is not correctly configured (also possibly on the Server)\r\n"
-									L"- The password you've possibly entered is incorrect\r\n"
-									L"- Another viewer using a DSMPlugin is already connected to the Server (more than one is forbidden)\r\n"
-
-									);
+			throw WarningException(ViewerText(IDS_TW_PROTO_READ_PLUGIN).c_str());
 		else
-			throw WarningException(L"Connection failed - Error reading Protocol Version\r\n\r\n"
-									L"Possible causes:\r\r"
-									L"- You've forgotten to select a DSMPlugin and the Server uses a DSMPlugin\r\n"
-									L"- Viewer and Server are not compatible (they use different RFB protocols)\r\n"
-									L"- Bad connection\r\n",1004
-									);
+			throw WarningException(ViewerText(IDS_TW_PROTO_READ).c_str(),1004);
 		}
 
 		QuietException_helper(c.GetInfo());
@@ -2797,7 +2777,7 @@ void ClientConnection::NegotiateProtocolVersion()
 	if (m_fUsePlugin && fNotEncrypted && !m_pIntegratedPluginInterface) {
 		//adzm 2010-05-12
 		if (m_opts->m_fRequireEncryption) {
-			throw WarningException(L"The insecure connection was refused.");
+			throw WarningException(ViewerText(IDS_TW_AUTH_UNSAFE).c_str());
 		}
 		else
 		{
@@ -2821,7 +2801,7 @@ void ClientConnection::NegotiateProtocolVersion()
 				if (!yes)
 				{
 					Pressed_Cancel = true;
-					throw WarningException(L"You refused the insecure connection.");
+					throw WarningException(ViewerText(IDS_TW_AUTH_REFUSED).c_str());
 				}
 			}
 		}
@@ -2842,20 +2822,9 @@ void ClientConnection::NegotiateProtocolVersion()
 	{
 		SetEvent(KillEvent);
 		if (m_fUsePlugin && m_pIntegratedPluginInterface == NULL)
-			throw WarningException(L"Connection failed - Invalid protocol !\r\n\r\n"
-									L"Possible causes:\r\r"
-									L"- You've forgotten to select a DSMPlugin and the Server uses a DSMPlugin\r\n"
-									L"- The selected DSMPlugin is not compatible with the one running on the Server\r\n"
-									L"- The selected DSMPlugin is not correctly configured (also possibly on the Server)\r\n"
-									L"- The password you've possibly entered is incorrect\r\n"
-									L"- Another viewer using a DSMPlugin is already connected to the Server (more than one is forbidden)\r\n"
-									);
+			throw WarningException(ViewerText(IDS_TW_PROTO_INVALID_PLUGIN).c_str());
 		else
-			throw WarningException(L"Connection failed - Invalid protocol !\r\n\r\n"
-									L"Possible causes:\r\r"
-									L"- You've forgotten to select a DSMPlugin and the Server uses a DSMPlugin\r\n"
-									L"- Viewer and Server are not compatible (they use different RFB protocols)\r\n"
-									);
+			throw WarningException(ViewerText(IDS_TW_PROTO_INVALID).c_str());
     }
 
     vnclog.Print(0, _T("RFB server supports protocol version %d.%d\n"),
@@ -2939,7 +2908,7 @@ void ClientConnection::NegotiateProtocolVersion()
 		//block
 		if (size<0 || size >1024)
 		{
-			throw WarningException(L"Buffer too big, ");
+			throw WarningException(ViewerText(IDS_TW_ERR_BUFFER).c_str());
 
 		}		
 
@@ -2958,7 +2927,7 @@ void ClientConnection::NegotiateProtocolVersion()
 					int nummer=0;
 					WriteExact((char *)&nummer,sizeof(int));
 					Pressed_Cancel = true;
-					throw WarningException(L"You refused the connection");
+					throw WarningException(ViewerText(IDS_TW_AUTH_DECLINED).c_str());
 				}
 				else
 				{
@@ -3000,21 +2969,9 @@ void ClientConnection::NegotiateProxy()
 		vnclog.Print(0, _T("Error reading protocol version: %s\n"),
                           c.GetInfo());
 		if (m_fUsePlugin)
-			throw WarningException(L"Proxy Connection failed - Error reading Protocol Version\r\n\n\r"
-									L"Possible causes:\r\r"
-									L"- You've forgotten to select a DSMPlugin and the Server uses a DSMPlugin\r\n"
-									L"- The selected DSMPlugin is not compatible with the one running on the Server\r\n"
-									L"- The selected DSMPlugin is not correctly configured (also possibly on the Server)\r\n"
-									L"- The password you've possibly entered is incorrect\r\n"
-									L"- Another viewer using a DSMPlugin is already connected to the Server (more than one is forbidden)\r\n"
-									);
+			throw WarningException(ViewerText(IDS_TW_PROTO_PROXY_READ_PLUGIN).c_str());
 		else
-			throw WarningException(L"Proxy Connection failed - Error reading Protocol Version\r\n\n\r"
-									L"Possible causes:\r\r"
-									L"- You've forgotten to select a DSMPlugin and the Server uses a DSMPlugin\r\n"
-									L"- Viewer and Server are not compatible (they use different RFB protocols)\r\n"
-									L"- Bad connection\r\n"
-									);
+			throw WarningException(ViewerText(IDS_TW_PROTO_PROXY_READ).c_str());
 
 
 	}
@@ -3035,20 +2992,9 @@ void ClientConnection::NegotiateProxy()
 	if (sscanf_s(pv,rfbProtocolVersionFormat,&m_majorVersion,&m_minorVersion) != 2)
 	{
 		if (m_fUsePlugin)
-			throw WarningException(L"Proxy Connection failed - Invalid protocol !\r\n\r\n"
-									L"Possible causes:\r\r"
-									L"- You've forgotten to select a DSMPlugin and the Server uses a DSMPlugin\r\n"
-									L"- The selected DSMPlugin is not compatible with the one running on the Server\r\n"
-									L"- The selected DSMPlugin is not correctly configured (also possibly on the Server)\r\n"
-									L"- The password you've possibly entered is incorrect\r\n"
-									L"- Another viewer using a DSMPlugin is already connected to the Server (more than one is forbidden)\r\n"
-									);
+			throw WarningException(ViewerText(IDS_TW_PROTO_PROXY_INVALID_PLUGIN).c_str());
 		else
-			throw WarningException(L"Proxy Connection failed - Invalid protocol !\r\n\r\n"
-									L"Possible causes:\r\r"
-									L"- You've forgotten to select a DSMPlugin and the Server uses a DSMPlugin\r\n"
-									L"- Viewer and Server are not compatible (they use different RFB protocols)\r\n"
-									);
+			throw WarningException(ViewerText(IDS_TW_PROTO_PROXY_INVALID).c_str());
     }
 
     vnclog.Print(0, _T("Connected to proxy \n"),
@@ -3082,7 +3028,7 @@ void ClientConnection::Authenticate(std::vector<CARD32>& current_auth)
 	m_bReachedAuth = true;
 	if (current_auth.size() > 5) {
 		vnclog.Print(0, _T("Cannot layer more than two authentication schemes\n"));
-		throw ErrorException(L"Cannot layer more than two authentication schemes\n");
+		throw ErrorException(ViewerText(IDS_TW_ERR_LAYER2).c_str());
 	}
 
 	CARD32 authScheme = rfbInvalidAuth;
@@ -3192,7 +3138,7 @@ void ClientConnection::Authenticate(std::vector<CARD32>& current_auth)
 			}
 
 			if (authScheme == rfbInvalidAuth) {
-				throw WarningException(L"No supported authentication methods!");
+				throw WarningException(ViewerText(IDS_TW_AUTH_NONE).c_str());
 			}
 			CARD8 authSchemeMsg = (CARD8)authScheme;
 			WriteExact((char *)&authSchemeMsg, sizeof(authSchemeMsg));
@@ -3225,7 +3171,7 @@ void ClientConnection::Authenticate(std::vector<CARD32>& current_auth)
 	{
 		//adzm 2010-05-12
 		if (m_opts->m_fRequireEncryption) {
-			throw WarningException(L"The insecure connection was refused.");
+			throw WarningException(ViewerText(IDS_TW_AUTH_UNSAFE).c_str());
 		}
 		else
 		{
@@ -3246,7 +3192,7 @@ void ClientConnection::Authenticate(std::vector<CARD32>& current_auth)
 				if (!yes)
 				{
 					Pressed_Cancel = true;
-					throw WarningException(L"You refused the insecure connection.");
+					throw WarningException(ViewerText(IDS_TW_AUTH_REFUSED).c_str());
 				}
 			}
 		}
@@ -3274,7 +3220,7 @@ void ClientConnection::Authenticate(std::vector<CARD32>& current_auth)
 				yesnoUVNCMessageBox(m_hInstResDLL, m_hwndMain, str50286, str50283, str50284, str50285, str50279, bCheckboxChecked) == false)
 			{
 				Pressed_Cancel = true;
-				throw WarningException(L"You refused a untrusted server.");
+				throw WarningException(ViewerText(IDS_TW_AUTH_UNTRUSTED).c_str());
 			}
 			if (bCheckboxChecked)
 				SaveAllowUntrustedServers();
@@ -3325,14 +3271,14 @@ void ClientConnection::Authenticate(std::vector<CARD32>& current_auth)
 	case rfbUltraVNC_SecureVNCPluginAuth:
 		if (bSecureVNCPluginActive) {
 			vnclog.Print(0, _T("Cannot layer multiple SecureVNC plugin authentication schemes\n"), authScheme);
-			throw WarningException(L"Cannot layer multiple SecureVNC plugin authentication schemes\n");
+			throw WarningException(ViewerText(IDS_TW_ERR_SECURE).c_str());
 		}
 		AuthSecureVNCPlugin_old();
 		break;
 	case rfbUltraVNC_SecureVNCPluginAuth_new:
 		if (bSecureVNCPluginActive) {
 			vnclog.Print(0, _T("Cannot layer multiple SecureVNC plugin authentication schemes\n"), authScheme);
-			throw WarningException(L"Cannot layer multiple SecureVNC plugin authentication schemes\n");
+			throw WarningException(ViewerText(IDS_TW_ERR_SECURE).c_str());
 		}
 		AuthSecureVNCPlugin();
 		break;
@@ -3373,7 +3319,7 @@ void ClientConnection::Authenticate(std::vector<CARD32>& current_auth)
 		break;
 	default:
 		vnclog.Print(0, _T("Unknown authentication scheme: %d\n"), (int)authScheme);
-		throw ErrorException(L"Unknown authentication scheme");
+		throw ErrorException(ViewerText(IDS_TW_AUTH_SCHEME).c_str());
 		break;
 	}
 
@@ -3431,9 +3377,9 @@ void ClientConnection::Authenticate(std::vector<CARD32>& current_auth)
 		{
 			wchar_t msg[512];
 			_snwprintf_s(msg, _countof(msg), _TRUNCATE,
-				L"Authentication failed for %s:%d.\n\nDo you want to remove the saved credentials from Credential Manager?",
+				ViewerText(IDS_TW_AUTH_ERASE).c_str(),
 				m_host, m_port);
-			if (MessageBoxW(m_hwndMain, msg, L"UltraVNC Viewer - Authentication", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES)
+			if (MessageBoxW(m_hwndMain, msg, ViewerText(IDS_TW_AUTH_TITLE).c_str(), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES)
 			{
 				CredentialManager::DeleteVncPassword(m_host, m_port);
 				CredentialManager::DeleteMsLogonPassword(m_host, m_port);
@@ -3471,11 +3417,11 @@ void ClientConnection::Authenticate(std::vector<CARD32>& current_auth)
 	case rfbLegacy_MsLogon:
 		if (m_minorVersion >= 7) {
 			vnclog.Print(0, _T("Invalid auth response for protocol version.\n"));
-			throw ErrorException(L"Invalid auth response");
+			throw ErrorException(ViewerText(IDS_TW_AUTH_REPLY).c_str());
 		}
 		if ((authScheme != rfbUltraVNC_SecureVNCPluginAuth) || !m_pIntegratedPluginInterface) {
 			vnclog.Print(0, _T("Invalid auth continue response for auth scheme.\n"));
-			throw ErrorException(L"Invalid auth continue response for auth scheme");
+			throw ErrorException(ViewerText(IDS_TW_ERR_NEXT_SCHEME).c_str());
 		}
 		//adzm 2010-05-10
 		AuthMsLogonII();
@@ -3483,11 +3429,11 @@ void ClientConnection::Authenticate(std::vector<CARD32>& current_auth)
 	case rfbVncAuthContinue:
 		if (m_minorVersion < 7) {
 			vnclog.Print(0, _T("Invalid auth continue response for protocol version.\n"));
-			throw ErrorException(L"Invalid auth continue response");
+			throw ErrorException(ViewerText(IDS_TW_ERR_NEXT_REPLY).c_str());
 		}
 		if (current_auth.size() > 5) { // arbitrary
 			vnclog.Print(0, _T("Cannot layer more than six authentication schemes\n"), authScheme);
-			throw ErrorException(L"Cannot layer more than six authentication schemes\n");
+			throw ErrorException(ViewerText(IDS_TW_ERR_LAYER6).c_str());
 		}
 		Authenticate(current_auth);
 		break;
@@ -3502,26 +3448,13 @@ void ClientConnection::Authenticate(std::vector<CARD32>& current_auth)
 	return;
 }
 
-static std::wstring ViewerPrompt(UINT id, LPCWSTR fallback)
-{
-    wchar_t text[256];
-    if (LoadStringW(m_hInstResDLL, id, text, _countof(text)))
-        return text;
-    return fallback;
-}
-
-static void SetViewerStatusText(HWND window, int control, HINSTANCE resources, UINT id, LPCWSTR fallback)
-{
-    wchar_t text[256];
-    SetDlgItemTextW(window, control, LoadStringW(resources, id, text, _countof(text)) ? text : fallback);
-}
-
 void ClientConnection::AuthSecureVNCPlugin()
 {
 	if (m_pIntegratedPluginInterface==NULL) {
-		if (m_hwndStatus)SetDlgItemTextW(m_hwndStatus,IDC_STATUS,ViewerPrompt(IDS_VIEWER_SECURE_FAILED, L"SecureVNC Plugin authentication failed (SecureVNC Plugin interface available)").c_str());
+		if (m_hwndStatus)
+			SetDlgItemTextW(m_hwndStatus, IDC_STATUS, ViewerText(IDS_VIEWER_SECURE_FAILED).c_str());
 		SetEvent(KillEvent);
-		throw ErrorException(L"SecureVNC Plugin authentication failed (no plugin interface available)");
+		throw ErrorException(ViewerText(IDS_VIEWER_SECURE_FAILED).c_str());
 	}
 
 	char passwd[256];
@@ -3634,10 +3567,11 @@ void ClientConnection::AuthSecureVNCPlugin()
 
 	if (bCancel) {
 		// cancelled
-		if (m_hwndStatus)SetViewerStatusText(m_hwndStatus, IDC_STATUS, m_hInstResDLL, IDS_VIEWER_AUTH_CANCELLED, L"Authentication cancelled");
+		if (m_hwndStatus)
+			SetDlgItemTextW(m_hwndStatus, IDC_STATUS, ViewerText(IDS_L54).c_str());
 		SetEvent(KillEvent);
 		Pressed_Cancel = true;
-		throw CancelException(L"Authentication cancelled");
+		throw CancelException(ViewerText(IDS_L54).c_str());
 	} else if (!bSuccess) {
 		// other failure
 		wchar_t _wles3[256];
@@ -3652,9 +3586,10 @@ void ClientConnection::AuthSecureVNCPlugin()
 void ClientConnection::AuthSecureVNCPlugin_old()
 {
 	if (!m_pIntegratedPluginInterface) {
-		if (m_hwndStatus)SetDlgItemTextW(m_hwndStatus,IDC_STATUS,ViewerPrompt(IDS_VIEWER_SECURE_FAILED, L"SecureVNC Plugin authentication failed (SecureVNC Plugin interface available)").c_str());
+		if (m_hwndStatus)
+			SetDlgItemTextW(m_hwndStatus, IDC_STATUS, ViewerText(IDS_VIEWER_SECURE_FAILED).c_str());
 		SetEvent(KillEvent);
-		throw ErrorException(L"SecureVNC Plugin authentication failed (no plugin interface available)");
+		throw ErrorException(ViewerText(IDS_VIEWER_SECURE_FAILED).c_str());
 	}
 
 	char passwd[256];
@@ -3698,11 +3633,14 @@ void ClientConnection::AuthSecureVNCPlugin_old()
 				} 
 				else {
 					bTriedNoPassword = true;
-					if (m_hwndStatus)SetDlgItemTextW(m_hwndStatus,IDC_STATUS,L"WARNING: Server should be upgraded");
+					if (m_hwndStatus)
+						SetDlgItemTextW(m_hwndStatus, IDC_STATUS, ViewerText(IDS_VIEWER_UPGRADE).c_str());
 					Sleep(3000);
-					if (m_hwndStatus)SetViewerStatusText(m_hwndStatus, IDC_STATUS, m_hInstResDLL, IDS_VIEWER_KEY_WARNING, L"Using the vncpasswd as encryption key");
+					if (m_hwndStatus)
+						SetDlgItemTextW(m_hwndStatus, IDC_STATUS, ViewerText(IDS_VIEWER_KEY_WARNING).c_str());
 					Sleep(3000);
-					if (m_hwndStatus)SetViewerStatusText(m_hwndStatus, IDC_STATUS, m_hInstResDLL, IDS_VIEWER_KEY_RISK, L"is unsafe. Your password could be cracked!");
+					if (m_hwndStatus)
+						SetDlgItemTextW(m_hwndStatus, IDC_STATUS, ViewerText(IDS_VIEWER_KEY_RISK).c_str());
 					AuthDialog ad;
 					//adzm 2010-05-12 - passphrase
 					ad.m_bPassphraseMode = bPassphraseRequired;
@@ -3739,7 +3677,8 @@ void ClientConnection::AuthSecureVNCPlugin_old()
 			WriteExact((char*)pResponseData, nResponseLength);
 
 			if (m_pIntegratedPluginInterface) {
-				if (m_hwndStatus)SetViewerStatusText(m_hwndStatus, IDC_PLUGIN_STATUS, m_hInstResDLL, IDS_VIEWER_ENCRYPTION_READY, L"Encryption initialized.");
+				if (m_hwndStatus)
+					SetDlgItemTextW(m_hwndStatus, IDC_PLUGIN_STATUS, ViewerText(IDS_VIEWER_ENCRYPTION_READY).c_str());
 			}
 
 			m_pIntegratedPluginInterface->FreeMemory(pResponseData);
@@ -3750,10 +3689,11 @@ void ClientConnection::AuthSecureVNCPlugin_old()
 
 	if (bCancel) {
 		// cancelled
-		if (m_hwndStatus)SetViewerStatusText(m_hwndStatus, IDC_STATUS, m_hInstResDLL, IDS_VIEWER_AUTH_CANCELLED, L"Authentication cancelled");
+		if (m_hwndStatus)
+			SetDlgItemTextW(m_hwndStatus, IDC_STATUS, ViewerText(IDS_L54).c_str());
 		SetEvent(KillEvent);
 		Pressed_Cancel = true;
-		throw CancelException(L"Authentication cancelled");
+		throw CancelException(ViewerText(IDS_L54).c_str());
 	} else if (!bSuccess) {
 		// other failure
 		wchar_t _wles2[256];
@@ -3856,7 +3796,7 @@ void ClientConnection::AuthMsLogonI()
 {
 	if (!m_ms_logon_I_legacy) {
 		vnclog.Print(0, _T("AuthMsLogonI should not be called!\n"));
-		throw WarningException(L"AuthMsLogonI should not be called!\n");
+		throw WarningException(ViewerText(IDS_TW_ERR_MSLOGON).c_str());
 	}
 
     CARD8 challenge[CHALLENGESIZE];
@@ -4008,7 +3948,7 @@ void ClientConnection::AuthMsLogonIII()
 	
 	// Generate X25519 keypair
 	if (crypto_box_keypair(client_pk, client_sk) != 0) {
-		throw ErrorException(L"Failed to generate X25519 keypair");
+		throw ErrorException(ViewerText(IDS_TW_ERR_KEYGEN).c_str());
 	}
 	
 	// Read server public key
@@ -4016,7 +3956,7 @@ void ClientConnection::AuthMsLogonIII()
 	
 	// Compute shared secret
 	if (crypto_scalarmult(shared_secret, client_sk, server_pk) != 0) {
-		throw ErrorException(L"X25519 key exchange failed");
+		throw ErrorException(ViewerText(IDS_TW_ERR_KEYEX).c_str());
 	}
 	
 	// Send client public key
@@ -4113,7 +4053,7 @@ void ClientConnection::AuthMsLogonIV()
 
 	// Generate X25519 keypair
 	if (crypto_box_keypair(client_pk, client_sk) != 0) {
-		throw ErrorException(L"Failed to generate X25519 keypair");
+		throw ErrorException(ViewerText(IDS_TW_ERR_KEYGEN).c_str());
 	}
 
 	// Read server public key
@@ -4121,7 +4061,7 @@ void ClientConnection::AuthMsLogonIV()
 
 	// Compute shared secret
 	if (crypto_scalarmult(shared_secret, client_sk, server_pk) != 0) {
-		throw ErrorException(L"X25519 key exchange failed");
+		throw ErrorException(ViewerText(IDS_TW_ERR_KEYEX).c_str());
 	}
 
 	// Send client public key
@@ -4219,7 +4159,7 @@ void ClientConnection::AuthVnc()
 		/* if server is 3.2 we can't use the new authentication */
 		vnclog.Print(0, _T("Can't use IDEA authentication\n"));
 		yesUVNCMessageBox(m_hInstResDLL, m_hwndMain,sz_L51, sz_L52, MB_ICONSTOP);
-		throw WarningException(L"Can't use IDEA authentication any more!");
+		throw WarningException(ViewerText(IDS_TW_ERR_IDEA).c_str());
 	}
 	// rdv@2002 - v1.1.x
 	char passwd[256];
@@ -4357,7 +4297,7 @@ void ClientConnection::AuthSCPrompt()
 {
 	if (m_minorVersion < 7) {
 		vnclog.Print(0, _T("Invalid auth continue response for protocol version.\n"));
-		throw ErrorException(L"Invalid auth continue response");
+		throw ErrorException(ViewerText(IDS_TW_ERR_NEXT_REPLY).c_str());
 	}
 	/// SHOW Messagebox
 	int size;
@@ -4366,7 +4306,7 @@ void ClientConnection::AuthSCPrompt()
 	//block
 	if (size<0 || size >1024)
 	{
-		throw WarningException(L"Buffer too big, ");
+		throw WarningException(ViewerText(IDS_TW_ERR_BUFFER).c_str());
 
 	}
 
@@ -4394,7 +4334,7 @@ void ClientConnection::AuthSessionSelect()
 {
 	if (m_minorVersion < 7) {
 		vnclog.Print(0, _T("Invalid auth continue response for protocol version.\n"));
-		throw ErrorException(L"Invalid auth continue response");
+		throw ErrorException(ViewerText(IDS_TW_ERR_NEXT_REPLY).c_str());
 	}
 
 	INITCOMMONCONTROLSEX InitCtrls;
@@ -4475,8 +4415,7 @@ void ClientConnection::ReadServerInit(bool reconnect)
 	_tcscpy_s(m_desktopName_viewonly, 2024, m_desktopName);
 	_tcscat_s(m_desktopName_viewonly, 2024, _T("viewonly"));
 
-	if (m_opts->m_ViewOnly) SetWindowText(m_hwndMain, m_desktopName_viewonly);
-	else SetWindowText(m_hwndMain, m_desktopName);
+	UpdateViewerCaption();
 
 	vnclog.Print(0, _T("Desktop name \"%s\"\n"),m_desktopName);
 	vnclog.Print(0, _T("Geometry %d x %d depth %d\n"),
@@ -4492,9 +4431,19 @@ void ClientConnection::ReadServerInit(bool reconnect)
 	_tcscat_s(m_desktopName_viewonly, 2024, _T("viewonly"));
 }
 
+void ClientConnection::UpdateViewerCaption()
+{
+	const auto desktop = m_opts->m_ViewOnly ? m_desktopName_viewonly : m_desktopName;
+	char version[50]{};
+	wchar_t caption[2200]{};
+	_snwprintf_s(caption, _countof(caption), _TRUNCATE,
+		L"%ls - UltraVNC Viewer%hs | \u6d41\u6d6a\u7ff0\u81ea\u88fd\u52a0\u5f37\u7248",
+		desktop ? desktop : L"", GetVersionFromResource(version));
+	SetWindowTextW(m_hwndMain, caption);
+}
+
 void  ClientConnection::setTitle(){
-	if (m_opts->m_ViewOnly) SetWindowText(m_hwndMain, m_desktopName_viewonly);
-	else SetWindowText(m_hwndMain, m_desktopName);
+	UpdateViewerCaption();
 	SizeWindow();
 }
 
@@ -5034,6 +4983,7 @@ void ClientConnection::SetFormatAndEncodings()
 	encs[se->nEncodings++] = Swap32IfLE(rfbEncodingLastRect);
 	encs[se->nEncodings++] = Swap32IfLE(rfbEncodingNewFBSize);
 	encs[se->nEncodings++] = Swap32IfLE(rfbEncodingExtDesktopSize);
+	encs[se->nEncodings++] = Swap32IfLE(rfbEncodingExtendedMouseButtons);
 
 	// Modif sf@2002
 	if (m_opts->m_fEnableCache)
@@ -5079,7 +5029,7 @@ void ClientConnection::Createdib()
 {
 	omni_mutex_lock l(m_bitmapdcMutex);
 	if (!ViewerBounds::framebuffer(m_si.framebufferWidth, m_si.framebufferHeight, m_myFormat.bitsPerPixel / 8))
-		throw ErrorException(L"Invalid framebuffer dimensions.");
+		throw ErrorException(ViewerText(IDS_TW_ERR_FRAME).c_str());
 	TempDC hdc(m_hwndcn);
 	BitmapInfo bi;
 	UINT iUsage;
@@ -5108,7 +5058,7 @@ void ClientConnection::Createdib()
 	m_membitmap = CreateDIBSection(m_hmemdc, (BITMAPINFO*)&bi.bmiHeader, iUsage, &m_DIBbits, NULL, 0);
     if (!m_DIBbits) {
         vnclog.Print(0, _T("CreateDIBSection failed\n"));
-        throw ErrorException(L"CreateDIBSection failed");
+        throw ErrorException(ViewerText(IDS_TW_ERR_DIB).c_str());
     }
 	memset((char*)m_DIBbits,128,bi.bmiHeader.biSizeImage);
 
@@ -5626,6 +5576,9 @@ inline void ClientConnection::SubProcessPointerEvent(int x, int y, DWORD keyflag
 		mask |= rfbButton5Mask;
 	}
 
+	m_extButtonMask.store((BYTE)(((keyflags & MK_XBUTTON1) ? 1 : 0) |
+								 ((keyflags & MK_XBUTTON2) ? 2 : 0)), std::memory_order_relaxed);
+
 	try {
 		int x_scaled =
 			(x + m_hScrollPos) * m_opts->m_scale_den / m_opts->m_scale_num;
@@ -5782,7 +5735,19 @@ ClientConnection::SendPointerEvent(int x, int y, int buttonMask)
     pe.x = Swap16IfLE(x);
     pe.y = Swap16IfLE(y);
 	//adzm 2010-09
-	WriteExactQueue_timeout((char *)&pe, sz_rfbPointerEventMsg, rfbPointerEvent,5); // sf@2002 - For DSM Plugin
+	const BYTE extButtons = m_extButtonMask.load(std::memory_order_relaxed);
+	if (m_extendedMouseButtons.load(std::memory_order_acquire) && extButtons != 0) {
+		// Bit 7 marks an extended PointerEvent: one extra byte with the
+		// side-button state (bit 0 = back/X1, bit 1 = forward/X2).
+		pe.buttonMask |= rfbButton8Mask;
+		char buf[sz_rfbPointerEventMsg + 1];
+		memcpy(buf, &pe, sz_rfbPointerEventMsg);
+		buf[sz_rfbPointerEventMsg] = (char)extButtons;
+		WriteExactQueue_timeout(buf, sizeof(buf), rfbPointerEvent, 5);
+	} else {
+		pe.buttonMask &= ~rfbButton8Mask;
+		WriteExactQueue_timeout((char *)&pe, sz_rfbPointerEventMsg, rfbPointerEvent, 5); // sf@2002 - For DSM Plugin
+	}
 }
 
 //
@@ -5979,8 +5944,8 @@ ClientConnection::TypeClipboardAsKeystrokes()
 	}
 	const size_t kMaxChars = 4096;
 	if (text.size() > kMaxChars) {
-		MessageBox(m_hwndcn, ViewerPrompt(IDS_VIEWER_CLIP_LIMIT, L"The clipboard holds more than 4096 characters - nothing was typed.").c_str(),
-		           ViewerPrompt(IDS_VIEWER_CLIP_TITLE, L"Type Clipboard as Keystrokes").c_str(), MB_OK | MB_ICONWARNING);
+		MessageBoxW(m_hwndcn, ViewerText(IDS_VIEWER_CLIP_LIMIT).c_str(),
+			ViewerText(IDS_VIEWER_CLIP_TITLE).c_str(), MB_OK | MB_ICONWARNING);
 		return;
 	}
 
@@ -6260,18 +6225,10 @@ void ClientConnection::ShowConnInfo()
 		buf,
 		2048,
 		_TRUNCATE,
-		L"Connected to: %s\n\r\n\r"
-		L"Host: %s  Port: %d\n\r"
-		L"%s %s  %s\n\r\n\r"
-		L"Desktop geometry: %u x %u x %u\n\r"
-		L"Using depth: %u\n\r"
-		L"Line speed estimate: %u kbit/s\n"
-		L"Current protocol version: %d.%d\n\r\n\r"
-		L"Current keyboard name: %s\n\r\n\r"
-		L"Using Plugin : %hs - %hs\n\r\n\r",
+		ViewerText(IDS_TW_CONN_INFO).c_str(),
 		m_desktopName, m_host, m_port,
 		_tcscmp(m_proxyhost,_T("")) ? m_proxyhost : _T(""),
-		_tcscmp(m_proxyhost,_T("")) ? L"Port" : L"",
+		_tcscmp(m_proxyhost,_T("")) ? ViewerText(IDS_TW_PORT).c_str() : L"",
 		_tcscmp(m_proxyhost,_T("")) ? _itow(m_proxyport, num, 10) : L"",
 		m_si.framebufferWidth, m_si.framebufferHeight,
                 m_si.format.depth,
@@ -6280,7 +6237,7 @@ void ClientConnection::ShowConnInfo()
 		kbdname,
 		m_pDSMPlugin->IsEnabled() ? m_pDSMPlugin->GetPluginName() : "",
 		m_pDSMPlugin->IsEnabled() ? m_pDSMPlugin->GetPluginVersion() : "");
-	yesUVNCMessageBox(m_hInstResDLL, m_hwndMain, buf, L"UltraVNC Viewer - Connection Informations", MB_ICONINFORMATION);
+	yesUVNCMessageBox(m_hInstResDLL, m_hwndMain, buf, ViewerText(IDS_TW_CONN_TITLE).data(), MB_ICONINFORMATION);
 }
 
 // ********************************************************************
@@ -6895,6 +6852,15 @@ inline void ClientConnection::ReadScreenUpdate()
 			continue;
 		}
 
+		// The server acknowledges ExtendedMouseButtons with an empty
+		// pseudo-rectangle; afterwards PointerEvent may carry the extra byte.
+		if (surh.encoding == rfbEncodingExtendedMouseButtons)
+		{
+			if (surh.r.w == 0 && surh.r.h == 0)
+				m_extendedMouseButtons.store(true, std::memory_order_release);
+			continue;
+		}
+
 		if (surh.encoding == rfbEncodingExtViewSize)
 		{
 			offsetXExtSDisplay = surh.r.x / m_nServerScale;
@@ -6966,7 +6932,7 @@ inline void ClientConnection::ReadScreenUpdate()
 				vnclog.Print(0, _T("Invalid update rectangle %dx%d at (%d,%d), encoding %d, framebuffer %dx%d\n"),
 					surh.r.w, surh.r.h, surh.r.x, surh.r.y, surh.encoding,
 					m_si.framebufferWidth, m_si.framebufferHeight);
-				throw WarningException(L"Invalid framebuffer update rectangle received from server.");
+				throw WarningException(ViewerText(IDS_TW_ERR_UPDATE).c_str());
 			}
 		}
 
@@ -7037,7 +7003,7 @@ inline void ClientConnection::ReadScreenUpdate()
 						ReadExact((char*)&(m_nZRLEReadSize), sizeof(CARD32));
 						m_nZRLEReadSize = Swap32IfLE(m_nZRLEReadSize);
 						if (m_nZRLEReadSize < 0 || m_nZRLEReadSize > 104857596)
-							throw ErrorException(L"Invalid compressed rectangle size.");
+							throw ErrorException(ViewerText(IDS_TW_ERR_COMP).c_str());
 
 						CheckZRLENetRectBufferSize((int)(m_nZRLEReadSize));
 						CheckBufferSize((int)(m_nZRLEReadSize)); // sf@2003
@@ -7050,7 +7016,7 @@ inline void ClientConnection::ReadScreenUpdate()
 					ReadExact((char*)&(m_nZRLEReadSize), sizeof(CARD32));
 					m_nZRLEReadSize = Swap32IfLE(m_nZRLEReadSize);
 					if (m_nZRLEReadSize < 0 || m_nZRLEReadSize > 104857596)
-						throw ErrorException(L"Invalid compressed rectangle size.");
+						throw ErrorException(ViewerText(IDS_TW_ERR_COMP).c_str());
 					int tempsize=m_nZRLEReadSize;
 					// Read the whole  rect buffer and put the result in m_netbuf
 					CheckZRLENetRectBufferSize((int)(m_nZRLEReadSize)+4);
@@ -7216,7 +7182,7 @@ inline void ClientConnection::ReadScreenUpdate()
 				if (!fis->GetReadFromMemoryBuffer())
 				{
 					if (nDataLength <= 0 || nDataLength > 104857596)
-						throw ErrorException(L"Invalid XZ rectangle size.");
+						throw ErrorException(ViewerText(IDS_TW_ERR_XZ).c_str());
 					m_nXZReadSize = nDataLength;
 					assert(m_nXZReadSize > 0);
 					CheckXZNetRectBufferSize((int)m_nXZReadSize);
@@ -7509,7 +7475,7 @@ void ClientConnection::ReadServerCutText()
 	if (len < 0 && m_clipboard.settings.m_bSupportsEx) {
 		vnclog.Print(6, _T("Read remote extended clipboard change\n"));
 		if (len < -ExtendedClipboardDataMessage::maxPayload || len > -sz_rfbExtendedClipboardData)
-			throw WarningException(L"Invalid Extended Clipboard length");
+			throw WarningException(ViewerText(IDS_TW_ERR_CLIP_LENGTH).c_str());
 		len = -len;
 		if (len > 104857600 || len < 0) {
 			// Restore encoder buffer state before early return
@@ -7524,7 +7490,7 @@ void ClientConnection::ReadServerCutText()
 
 		ReadExact((char*)extendedClipboardDataMessage.GetBuffer(), len);
 		if (!extendedClipboardDataMessage.SetReceivedLength(len))
-			throw WarningException(L"Invalid Extended Clipboard message");
+			throw WarningException(ViewerText(IDS_TW_ERR_CLIP_MESSAGE).c_str());
 
 		DWORD action = extendedClipboardDataMessage.GetFlags() & clipActionMask;
 
@@ -7723,7 +7689,7 @@ void ClientConnection::ReadServerState(ULONG_PTR wheelGeneration)
 void ClientConnection::ReadExact(char *inbuf, int wanted)
 {
 	if (wanted < 0)
-		throw ErrorException(L"Invalid network read length.");
+		throw ErrorException(ViewerText(IDS_TW_ERR_READ).c_str());
 
 	if (wanted == 0) {
 		return;
@@ -7744,7 +7710,7 @@ void ClientConnection::ReadExact(char *inbuf, int wanted)
 				{
 					if (m_nReadSize < 0 || m_nNetRectBufOffset < 0 || wanted < 0 ||
 						!ViewerBounds::range(m_nNetRectBufOffset, wanted, m_nReadSize))
-						throw ErrorException(L"Buffered rectangle read exceeds payload.");
+						throw ErrorException(ViewerText(IDS_TW_ERR_PAYLOAD).c_str());
 					memcpy(inbuf, m_pNetRectBuf + m_nNetRectBufOffset, wanted);
 					m_nNetRectBufOffset += wanted;
 					if (m_nNetRectBufOffset == m_nReadSize)
@@ -7852,7 +7818,7 @@ void ClientConnection::ReadExactProtocolVersion(char *inbuf, int wanted, bool& f
 				{
 					if (m_nReadSize < 0 || m_nNetRectBufOffset < 0 || wanted < 0 ||
 						!ViewerBounds::range(m_nNetRectBufOffset, wanted, m_nReadSize))
-						throw ErrorException(L"Buffered rectangle read exceeds payload.");
+						throw ErrorException(ViewerText(IDS_TW_ERR_PAYLOAD).c_str());
 					memcpy(inbuf, m_pNetRectBuf + m_nNetRectBufOffset, wanted);
 					m_nNetRectBufOffset += wanted;
 					if (m_nNetRectBufOffset == m_nReadSize)
@@ -8445,7 +8411,7 @@ void ClientConnection::ReadNewFBSize(rfbFramebufferUpdateRectHeader *pfburh)
 
 	if (m_nServerScale <= 0 || !ViewerBounds::framebuffer(pfburh->r.w / m_nServerScale,
 		pfburh->r.h / m_nServerScale, m_myFormat.bitsPerPixel / 8)) { // a screensize > 20 000 is not possible with current OS
-		throw ErrorException(L"Invalid framebuffer resize dimensions.");
+		throw ErrorException(ViewerText(IDS_TW_ERR_RESIZE).c_str());
 	}
 
 	m_si.framebufferWidth = pfburh->r.w / m_nServerScale;
@@ -8567,7 +8533,7 @@ BYTE* ClientConnection::RestoreBufferStep2(BYTE* pRestoredDataBuffer, int nDataL
 inline void ClientConnection::CheckNetRectBufferSize(int nBufSize)
 {
 	if (nBufSize < 0 || !ViewerBounds::payload(nBufSize))
-		throw ErrorException(L"Invalid rectangle buffer size.");
+		throw ErrorException(ViewerText(IDS_TW_ERR_RECTBUF).c_str());
 	if (m_nNetRectBufSize > nBufSize) return;
 
 	omni_mutex_lock l(m_NetRectBufferMutex);
@@ -8590,7 +8556,7 @@ inline void ClientConnection::CheckNetRectBufferSize(int nBufSize)
 inline void ClientConnection::CheckZRLENetRectBufferSize(int nBufSize)
 {
 	if (nBufSize < 0 || !ViewerBounds::payload(nBufSize))
-		throw ErrorException(L"Invalid rectangle buffer size.");
+		throw ErrorException(ViewerText(IDS_TW_ERR_RECTBUF).c_str());
 	if (m_nZRLENetRectBufSize > nBufSize) return;
 
 	omni_mutex_lock l(m_ZRLENetRectBufferMutex);
@@ -8611,7 +8577,7 @@ inline void ClientConnection::CheckZRLENetRectBufferSize(int nBufSize)
 inline void ClientConnection::CheckXZNetRectBufferSize(int nBufSize)
 {
 	if (nBufSize < 0 || !ViewerBounds::payload(nBufSize))
-		throw ErrorException(L"Invalid rectangle buffer size.");
+		throw ErrorException(ViewerText(IDS_TW_ERR_RECTBUF).c_str());
 	if (m_nXZNetRectBufSize > nBufSize) return;
 
 	omni_mutex_lock l(m_XZNetRectBufferMutex);
@@ -8808,7 +8774,9 @@ void ClientConnection::GTGBS_CreateDisplay()
 			  m_hInstResDLL,
 			  (LPVOID)this);
 	helper::SafeSetWindowUserData(m_hwndMain, (LONG_PTR)this);
-	ImmAssociateContext(m_hwndMain, NULL);	
+	ImmAssociateContext(m_hwndMain, NULL);
+	if (!m_opts->m_restricted)
+		DragAcceptFiles(m_hwndMain, TRUE);
 }
 
 //
@@ -9123,9 +9091,10 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 				break;
 			case WM_SYSCHAR:
 				return true;
+			case WM_DROPFILES:
 			case WM_SYSCOMMAND:
 				{
-					switch (LOWORD(wParam))
+					switch (iMsg == WM_DROPFILES ? ID_CLIPBOARD_PASTE_FILES : LOWORD(wParam))
 					{
 					case ID_SW:
 						{
@@ -9137,7 +9106,7 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 							vnclog.Print(2, _T("Snapshot saved: %s\n"), snapshot.getSavedPath());
 						} else if (*snapshot.getError()) {
 							vnclog.Print(0, _T("Snapshot failed: %s\n"), snapshot.getError());
-							MessageBox(hwnd, snapshot.getError(), ViewerPrompt(IDS_VIEWER_SNAP_TITLE, L"UltraVNC Viewer - Snapshot").c_str(), MB_OK | MB_ICONERROR);
+							MessageBoxW(hwnd, snapshot.getError(), ViewerText(IDS_N5).c_str(), MB_OK | MB_ICONERROR);
 						}
 						}
 						//if (!_this->m_SWselect)
@@ -9234,11 +9203,13 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 						if (removedVnc || removedMs)
 						{
 							vnclog.Print(0, _T("Cleared saved password(s) from Credential Manager for %s:%d\n"), _this->m_host, _this->m_port);
-							MessageBoxW(hwnd, ViewerPrompt(IDS_VIEWER_REMOVED, L"Saved password(s) removed from Credential Manager.").c_str(), L"UltraVNC Viewer", MB_OK | MB_ICONINFORMATION);
+							MessageBoxW(hwnd, ViewerText(IDS_VIEWER_REMOVED).c_str(),
+								ViewerText(IDS_VIEWER_PRODUCT_NAME).c_str(), MB_OK | MB_ICONINFORMATION);
 						}
 						else
 						{
-							MessageBoxW(hwnd, ViewerPrompt(IDS_VIEWER_NO_PASSWORD, L"No saved password was found for this connection.").c_str(), L"UltraVNC Viewer", MB_OK | MB_ICONINFORMATION);
+							MessageBoxW(hwnd, ViewerText(IDS_VIEWER_NO_PASSWORD).c_str(),
+								ViewerText(IDS_VIEWER_PRODUCT_NAME).c_str(), MB_OK | MB_ICONINFORMATION);
 						}
 						return 0;
 					}
@@ -9337,8 +9308,7 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 						_this->m_opts->m_ViewOnly = !_this->m_opts->m_ViewOnly;
 
 						// adzm - 2010-07 - Extended clipboard
-						if (_this->m_opts->m_ViewOnly) SetWindowText(_this->m_hwndMain, _this->m_desktopName_viewonly);
-						else SetWindowText(_this->m_hwndMain, _this->m_desktopName);
+						_this->UpdateViewerCaption();
 						//_this->UpdateMenuItems(); // Handled in WM_INITMENUPOPUP
 
 						_this->UpdateRemoteClipboardCaps();
@@ -9455,15 +9425,14 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 					case ID_XVP_RESET:
 					{
 						if (!_this->m_fServerSupportsXvp) {
-							MessageBox(hwnd, ViewerPrompt(IDS_VIEWER_VM_UNSUPPORTED, L"The server does not support the xvp VM power extension.").c_str(),
-								_T("UltraVNC Viewer"), MB_ICONINFORMATION);
+							MessageBoxW(hwnd, ViewerText(IDS_VIEWER_VM_UNSUPPORTED).c_str(),
+								ViewerText(IDS_VIEWER_PRODUCT_NAME).c_str(), MB_ICONINFORMATION);
 							return 0;
 						}
-						const auto msg =
-							(LOWORD(wParam) == ID_XVP_SHUTDOWN) ? ViewerPrompt(IDS_VIEWER_VM_OFF, L"Do you want to shut down the remote virtual machine?") :
-							(LOWORD(wParam) == ID_XVP_REBOOT) ? ViewerPrompt(IDS_VIEWER_VM_REBOOT, L"Do you want to reboot the remote virtual machine?") :
-							ViewerPrompt(IDS_VIEWER_VM_RESET, L"Do you want to reset the remote virtual machine?");
-						if (MessageBoxW(hwnd, msg.c_str(), ViewerPrompt(IDS_VIEWER_VM_TITLE, L"UltraVNC Viewer - VM Power").c_str(),
+						const UINT question =
+							(LOWORD(wParam) == ID_XVP_SHUTDOWN) ? IDS_VIEWER_VM_OFF :
+							(LOWORD(wParam) == ID_XVP_REBOOT) ? IDS_VIEWER_VM_REBOOT : IDS_VIEWER_VM_RESET;
+						if (MessageBoxW(hwnd, ViewerText(question).c_str(), ViewerText(IDS_VIEWER_VM_TITLE).c_str(),
 								MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES) {
 							_this->SendXvpMsg((CARD8)(
 								(LOWORD(wParam) == ID_XVP_SHUTDOWN) ? rfbXvpShutdown :
@@ -9487,21 +9456,36 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 					case ID_CLIPBOARD_PASTE_FILES:
 					{
 						auto ft = _this->m_pFileTransfer;
-						DWORD sequence = ft ? ft->shortcutSequence : 0;
-						if (ft) ft->shortcutSequence = 0;
-						if (!ft || !_this->m_running || _this->m_opts->m_DisableClipboard || _this->m_opts->m_ViewOnly ||
-							!_this->m_fServerKnowsFileTransfer || _this->m_opts->m_szUploadLocal[0]) return 0;
+						struct DropHandle {
+							HDROP value;
+							~DropHandle() { if (value) DragFinish(value); }
+						} drop{ iMsg == WM_DROPFILES ? reinterpret_cast<HDROP>(wParam) : nullptr };
+						POINT point{};
+						if (iMsg == WM_DROPFILES && (!drop.value || !DragQueryPoint(drop.value, &point)))
+							return 0;
+						DWORD sequence = ft && !drop.value ? ft->shortcutSequence : 0;
+						if (ft && !drop.value) ft->shortcutSequence = 0;
+						if (!ft || !_this->m_running || _this->m_opts->m_restricted || _this->m_opts->m_DisableClipboard || _this->m_opts->m_ViewOnly ||
+							!_this->m_fServerKnowsFileTransfer || _this->m_opts->m_szUploadLocal[0]) {
+							if (drop.value) MessageBoxW(hwnd, FilePaste::Label(m_hInstResDLL, IDS_DROP_DENIED, L"File transfer is unavailable for this connection.").c_str(), L"UltraVNC", MB_ICONWARNING);
+							return 0;
+						}
 						if (ft->m_fFileTransferRunning || _this->m_pTextChat->m_fTextChatRunning) {
 							MessageBoxW(hwnd, FilePaste::Label(m_hInstResDLL, IDS_PASTE_BUSY, L"Finish the current transfer or chat first.").c_str(), L"UltraVNC", MB_OK);
 							return 0;
 						}
 						FilePaste::Selection copied;
-						if (!FilePaste::Read(hwnd, copied)) {
+						if (!(drop.value ? FilePaste::ParseDrop(drop.value, copied) : FilePaste::Read(hwnd, copied))) {
 							MessageBoxW(hwnd, FilePaste::Label(m_hInstResDLL, IDS_PASTE_INVALID, L"Copy files from one local folder first.").c_str(), L"UltraVNC", MB_ICONWARNING);
 							return 0;
 						}
 						if (sequence && copied.sequence != sequence) return 0;
-						if (sequence && ft->pasteShortcut) ft->directPaste = copied;
+						if (drop.value) {
+							copied.dropped = true;
+							DragFinish(drop.value);
+							drop.value = nullptr;
+						}
+						if (copied.dropped || (sequence && ft->pasteShortcut)) ft->directPaste = copied;
 						ft->pasteSelection = std::move(copied);
 						SendMessage(hwnd, WM_SYSCOMMAND, ID_FILETRANSFER, 0);
 						ft->pasteSelection = {};
@@ -9888,7 +9872,7 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 							char temp[10];
 							wchar_t wtext[150];
 							_itoa(wParam,temp,10);
-							_snwprintf_s(wtext,150,_TRUNCATE,L"UltraVNC Viewer - Connection dropped, trying to reconnect (%hs)",temp);
+							_snwprintf_s(wtext,150,_TRUNCATE,ViewerText(IDS_TW_RECONNECT).c_str(),temp);
 							SetWindowTextW(_this->m_hwndMain, wtext);
 							_this->m_opts->m_NoStatus = true;
 							_this->SuspendThread();
@@ -10195,7 +10179,7 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 							vnclog.Print(2, _T("Snapshot saved: %s\n"), snapshot.getSavedPath());
 						} else if (*snapshot.getError()) {
 							vnclog.Print(0, _T("Snapshot failed: %s\n"), snapshot.getError());
-							MessageBox(hwnd, snapshot.getError(), ViewerPrompt(IDS_VIEWER_SNAP_TITLE, L"UltraVNC Viewer - Snapshot").c_str(), MB_OK | MB_ICONERROR);
+							MessageBoxW(hwnd, snapshot.getError(), ViewerText(IDS_N5).c_str(), MB_OK | MB_ICONERROR);
 						}
 					}
 					return 0;
@@ -10612,6 +10596,27 @@ LRESULT CALLBACK ClientConnection::WndProchwnd(HWND hwnd, UINT iMsg, WPARAM wPar
 					}
 					return 0;
 				}
+			case WM_XBUTTONDOWN:
+			case WM_XBUTTONDBLCLK:
+			case WM_XBUTTONUP:
+			{
+				_this->processIdleTimer(hwnd);
+				if (_this->m_SWselect) { return TRUE; }
+				if (!_this->m_running) return TRUE;
+				if (GetFocus() != _this->m_hwndMain) return TRUE;
+				int x = LOWORD(lParam);
+				int y = HIWORD(lParam);
+				wParam = MAKEWPARAM(LOWORD(wParam), 0);
+				if (_this->InFullScreenMode()) {
+					if (_this->BumpScroll(x, y))
+						return TRUE;
+				}
+				if (_this->m_opts->m_ViewOnly) return TRUE;
+					if (_this->ProcessPointerEvent(x,y, wParam, iMsg)) {
+						_this->FlushWriteQueue(true, 5);
+					}
+				return TRUE;
+			}
 #ifdef _Gii
 			case WM_TOUCH:
 				//view_only is also for the touch
@@ -10905,7 +10910,7 @@ void ClientConnection:: ConvertAll_secure(CARD16 width, CARD16 height, CARD16 xx
 	int bytesPerOutputRow = framebufferWidth * bytes_per_pixel;
 	//security check input buffer
 	if (sourceSize < 0 || !ViewerBounds::pixels(width, height, bytes_per_pixel, sourceSize))
-		throw ErrorException(L"Rectangle pixel data is truncated.");
+		throw ErrorException(ViewerText(IDS_TW_ERR_PIXEL).c_str());
 	//8-bit pitch need to be taken in account
 	if (bytesPerOutputRow % 4)
 		bytesPerOutputRow += 4 - bytesPerOutputRow % 4;
@@ -11304,7 +11309,7 @@ BOOL CALLBACK DialogProc(HWND hWnd, UINT Message, WPARAM wParam, LPARAM lParam)
 
 				  if(iSlected==-1)
 				  {
-                   yesUVNCMessageBox(m_hInstResDLL, hWnd,"No Items in ListView","Error",MB_ICONINFORMATION);
+                   yesUVNCMessageBox(m_hInstResDLL, hWnd,ViewerText(IDS_N1).data(),ViewerText(IDS_STRING50290).data(),MB_ICONINFORMATION);
 					break;
 				  }
 
@@ -11325,7 +11330,7 @@ BOOL CALLBACK DialogProc(HWND hWnd, UINT Message, WPARAM wParam, LPARAM lParam)
 
 					if(iSelect==-1)
 					{
-                      yesUVNCMessageBox(m_hInstResDLL, hWnd,L"No VNC Server selected",L"Error",MB_ICONINFORMATION);
+                      yesUVNCMessageBox(m_hInstResDLL, hWnd,ViewerText(IDS_N2).data(),ViewerText(IDS_STRING50290).data(),MB_ICONINFORMATION);
 					  break;
 					}
 					flag=1;
@@ -11426,7 +11431,7 @@ BOOL CALLBACK DialogProc(HWND hWnd, UINT Message, WPARAM wParam, LPARAM lParam)
 						  iSlected=SendMessage(hList,LVM_GETNEXTITEM,-1,LVNI_FOCUSED);
 						  if(iSlected==-1)
 						  {
-							yesUVNCMessageBox(m_hInstResDLL, hWnd,"No Items in ListView","Error",MB_ICONINFORMATION);
+							yesUVNCMessageBox(m_hInstResDLL, hWnd,ViewerText(IDS_N1).data(),ViewerText(IDS_STRING50290).data(),MB_ICONINFORMATION);
 							break;
 						  }
 						EndDialog(hWnd,iSlected+1); // kill dialog

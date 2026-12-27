@@ -19,23 +19,23 @@ extern HINSTANCE	hInstResDLL;
 namespace {
 void RuleText(UINT id, LPCWSTR fallback, wchar_t (&text)[128])
 {
-    if (!LoadStringW(hInstResDLL, id, text, _countof(text)))
-        wcscpy_s(text, fallback);
+	if (!LoadStringW(hInstResDLL, id, text, _countof(text)))
+		wcscpy_s(text, fallback);
 }
 
 void ShowAction(HWND list, int index, char action, bool insert)
 {
-    wchar_t text[128];
-    switch (action) {
-    case '+': RuleText(IDS_SETTINGS_RULE_ACCEPT, L"Allow", text); break;
-    case '?': RuleText(IDS_SETTINGS_RULE_QUERY, L"Query", text); break;
-    default: RuleText(IDS_SETTINGS_RULE_REJECT, L"Refuse", text); break;
-    }
-    LVITEMW item = {};
-    item.mask = LVIF_TEXT;
-    item.iItem = index;
-    item.pszText = text;
-    SendMessageW(list, insert ? LVM_INSERTITEMW : LVM_SETITEMW, 0, (LPARAM)&item);
+	wchar_t text[128];
+	switch (action) {
+	case '+': RuleText(IDS_SETTINGS_RULE_ACCEPT, L"Allow", text); break;
+	case '?': RuleText(IDS_SETTINGS_RULE_QUERY, L"Query", text); break;
+	default: RuleText(IDS_SETTINGS_RULE_REJECT, L"Refuse", text); break;
+	}
+	LVITEMW item = {};
+	item.mask = LVIF_TEXT;
+	item.iItem = index;
+	item.pszText = text;
+	SendMessageW(list, insert ? LVM_INSERTITEMW : LVM_SETITEMW, 0, (LPARAM)&item);
 }
 }
 
@@ -69,12 +69,11 @@ void RulesListView::init(HWND hListView)
 		SendMessageW(hListView, LVM_INSERTCOLUMNW, 2, (LPARAM)&lvCol);
 
 		index = 0;
-	char * authHost = _strdup(settings->getAuthhosts());
-	if (authHost != 0) {
-		char* context = NULL;
-		char* token = strtok_s(authHost, delimiter, &context);
-		while (token != nullptr) {
-
+		char* authHost = _strdup(settings->getAuthhosts());
+		if (authHost) {
+			char* context = nullptr;
+			char* token = strtok_s(authHost, delimiter, &context);
+			while (token != nullptr) {
 				ShowAction(hListView, index, token[0], true);
 				char restOfString[1024];
 				strcpy_s(restOfString, token + 1);

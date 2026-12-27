@@ -165,6 +165,10 @@ public:
 	// adzm - 2010-07 - Extended clipboard
 	virtual void UpdateClipTextEx(ClipboardData& clipboardData, CARD32 overrideFlags = 0);
 	bool SupportsExtendedClipboard() const { return m_clipboard.settings.m_bSupportsEx; }
+	bool WantsClipboardUpdates() const {
+		return !m_clipboard.settings.m_bSupportsEx ||
+			(m_clipboard.settings.m_remoteCaps & (clipProvide | clipNotify)) != 0;
+	}
 	void AcceptClipboardData(const ClipboardData& data);
 	virtual void UpdatePalette(bool lock);
 	virtual void UpdateLocalFormat(bool lock);
@@ -493,6 +497,9 @@ protected:
 	bool			m_unicode;
 	bool			m_supportsUnicodeTextChat;
 	bool			m_supportsHighResolutionWheel;
+	bool			m_extendedMouseButtons = false;
+	BYTE			m_sideButtons = 0;
+	void			SetSideButtons(BYTE buttons);
 	bool			m_supportsChatFileTransfer;
 	int				m_capability;
 	vncClientId		m_id;

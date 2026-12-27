@@ -10,14 +10,14 @@ import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[1]
-helper = (root / "winvnc/winvnc/ExplorerTarget.h").read_text(encoding="utf-8-sig")
+helper = (root / "winvnc/winvnc/ExplorerTarget.h").read_text()
 helper = helper[helper.index("inline int WriteForegroundDirectory"):helper.rindex("}")]
-server = (root / "winvnc/winvnc/vncclient.cpp").read_text(encoding="utf-8-sig")
+server = (root / "winvnc/winvnc/vncclient.cpp").read_text()
 server = server[server.index("void vncClient::SendFTProtocolMsg()"):]
 server = server[:server.index("\n}") + 2]
-viewer = (root / "vncviewer/FileTransfer.cpp").read_text(encoding="utf-8-sig")
+viewer = (root / "vncviewer/FileTransfer.cpp").read_text()
 viewer = viewer[viewer.index("case rfbFileTransferCapabilities:"):viewer.index("case rfbDirPacket:", viewer.index("case rfbFileTransferCapabilities:"))]
-wire = (root / "rfb/rfbproto.h").read_text(encoding="utf-8-sig")
+wire = (root / "rfb/rfbproto.h").read_text()
 assert "clipExplorerTarget" not in wire
 header = wire[wire.index("typedef struct _rfbFileTransferMsg"):wire.index("// FileTransfer Content types", wire.index("typedef struct _rfbFileTransferMsg"))]
 defines = "\n".join(line for line in wire.splitlines() if any(line.startswith("#define " + key + " ") or line.startswith("#define " + key + "\t") for key in ("rfbFileTransfer", "rfbFileTransferCapabilities", "rfbFileTransferProtocolVersion", "rfbFTCapExplorerTarget")))
@@ -169,7 +169,13 @@ static unsigned advertised(vncClient& client,Socket& socket){
     assert(socket.sent[1].length==0&&socket.sent[1].contentParam==0);
     return Swap32IfLE(socket.sent[1].size);
 }
-struct ErrorException{ErrorException(const wchar_t*){}};
+// The actual viewer resolves this error through its language DLL.
+enum { IDS_TW_FT_CAPS = 1 };
+static std::wstring ViewerText(int id) {
+    assert(id == IDS_TW_FT_CAPS);
+    return L"Invalid file transfer capabilities";
+}
+struct ErrorException{ErrorException(const wchar_t* text){assert(text && *text);}};
 static unsigned receive(rfbFileTransferMsg ft,bool m_fServerSupportsUnicode){
     std::atomic<unsigned> m_remoteFTCapabilities{0};
     switch(ft.contentType){

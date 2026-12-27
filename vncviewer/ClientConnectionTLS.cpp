@@ -1,4 +1,4 @@
-﻿// This file is part of UltraVNC
+// This file is part of UltraVNC
 // https://github.com/ultravnc/UltraVNC
 // https://uvnc.com/
 //
@@ -12,6 +12,7 @@
 // VeNCrypt authentication with TLS encrypted transport
 
 #include "ClientConnection.h"
+#include "ViewerText.h"
 #include "Exception.h"
 #include "AuthDialog.h"
 #include "rfb.h"
@@ -583,6 +584,8 @@ private:
 		{
 			DWORD length = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
 				NULL, hr, 0, lastErrorWide, _countof(lastErrorWide), NULL);
+			if (!length)
+				lastErrorWide[0] = L'\0';
 			while (length && (lastErrorWide[length - 1] == L'\r' || lastErrorWide[length - 1] == L'\n'))
 				lastErrorWide[--length] = L'\0';
 			char message[1024] = {};
@@ -814,30 +817,23 @@ void ClientConnection::AuthVeNCrypt()
 			while (!done)
 			{
 				int nButtonPressed = 0;
-				const auto text = [this](UINT id) {
-					const wchar_t* data = nullptr;
-					int length = LoadStringW(m_hInstResDLL, id, reinterpret_cast<LPWSTR>(&data), 0);
-					if (!length)
-						length = LoadStringW(GetModuleHandleW(nullptr), id, reinterpret_cast<LPWSTR>(&data), 0);
-					return length ? std::wstring(data, length) : std::wstring();
-				};
-				UINT reasonId = 0;
+				std::wstring reason;
 				switch (session.lastErrorCode)
 				{
-				case CERT_E_UNTRUSTEDROOT: reasonId = IDS_CERT_UNTRUSTED_ROOT; break;
-				case CERT_E_CN_NO_MATCH: reasonId = IDS_CERT_NAME_MISMATCH; break;
-				case CERT_E_EXPIRED: reasonId = IDS_CERT_EXPIRED; break;
+				case CERT_E_UNTRUSTEDROOT: reason = ViewerText(IDS_CERT_UNTRUSTED_ROOT); break;
+				case CERT_E_CN_NO_MATCH: reason = ViewerText(IDS_CERT_NAME_MISMATCH); break;
+				case CERT_E_EXPIRED: reason = ViewerText(IDS_CERT_EXPIRED); break;
+				default: reason = session.lastErrorWide; break;
 				}
-				std::wstring reason = reasonId ? text(reasonId) : session.lastErrorWide;
 				if (reason.empty())
-					reason = text(IDS_CERT_UNKNOWN_ERROR);
+					reason = ViewerText(IDS_CERT_UNKNOWN_ERROR);
 				wchar_t errorCode[16];
 				swprintf_s(errorCode, L"0x%08X", static_cast<unsigned>(session.lastErrorCode));
-				const std::wstring message = reason + L" (" + errorCode + L")\n\n" + text(IDS_CERT_CONTINUE);
-				const auto title = text(IDS_L88);
-				const auto instruction = text(IDS_CERT_INVALID);
-				const auto view = text(IDS_CERT_VIEW);
-				const auto remember = text(IDS_CERT_REMEMBER);
+				const auto message = reason + L" (" + errorCode + L")\n\n" + ViewerText(IDS_CERT_CONTINUE);
+				const auto title = ViewerText(IDS_L88);
+				const auto instruction = ViewerText(IDS_CERT_INVALID);
+				const auto view = ViewerText(IDS_CERT_VIEW);
+				const auto remember = ViewerText(IDS_CERT_REMEMBER);
 				TASKDIALOGCONFIG tc = { 0 };
 				const TASKDIALOG_BUTTON buttons[] = { { IDNO, view.c_str() } };
 				BOOL bPersist = FALSE;
@@ -881,7 +877,7 @@ void ClientConnection::AuthVeNCrypt()
 						WriteExact((char *)outbuf.GetHead(), size);
 						outbuf.size = 0;
 					}
-					throw CancelException(L"Authentication cancelled");
+					throw CancelException(ViewerText(IDS_L54).c_str());
 					break;
 				}
 			}
@@ -942,7 +938,7 @@ void ClientConnection::AuthVeNCrypt()
 				AuthDialog ad;
 				ad.SetStatusWindow(m_hwndStatus, m_opts->m_ClassName);
 				if (!ad.DoDialog(dtUserPass, m_host, m_port))
-					throw CancelException(L"Authentication cancelled");
+					throw CancelException(ViewerText(IDS_L54).c_str());
 				strcpy_s(_tlsUser, 256, ad.m_user);
 				strcpy_s(_tlsPasswd, 256, ad.m_passwd);
 			} else {
@@ -976,7 +972,7 @@ void ClientConnection::AuthVeNCrypt()
 				AuthDialog ad;
 				ad.SetStatusWindow(m_hwndStatus, m_opts->m_ClassName);
 				if (!ad.DoDialog(dtUserToken, m_host, m_port))
-					throw CancelException(L"Authentication cancelled");
+					throw CancelException(ViewerText(IDS_L54).c_str());
 				strcpy_s(_tlsUser, 256, ad.m_user);
 				strcpy_s(_tlsToken, 65, ad.m_passwd);
 				strcpy_s(m_opts->m_cmdlnUser, _countof(m_opts->m_cmdlnUser), ad.m_user);
@@ -1099,7 +1095,7 @@ void ClientConnection::AuthSasl(uint8_t* cbData, size_t cbDataLen)
 		AuthDialog ad;
 		ad.SetStatusWindow(m_hwndStatus, m_opts->m_ClassName);
 		if (!ad.DoDialog(dtUserPass, m_host, m_port))
-			throw CancelException(L"Authentication cancelled");
+			throw CancelException(ViewerText(IDS_L54).c_str());
 		strcpy_s(user, ad.m_user);
 		strcpy_s(passwd, ad.m_passwd);
 	}

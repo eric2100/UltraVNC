@@ -18,6 +18,7 @@
 #include "winvnc.h"
 
 #include "resource.h"
+#include "ServerLabel.h"
 #include "common/win32_helpers.h"
 
 #include <ctype.h>
@@ -141,7 +142,7 @@ BOOL CALLBACK vncConnDialog::vncConnDlgProc(HWND hwnd,
 							}
 						}
 					}
-					SetWindowText(hwndCaption, "Connect to Technical Support");
+					SetWindowTextW(hwndCaption, ServerLabel(IDS_TW_CONNECT_SUPPORT).c_str());
 					ShowWindow(hwndCaption, SW_SHOWNA);
 				}
 
@@ -150,7 +151,7 @@ BOOL CALLBACK vncConnDialog::vncConnDlgProc(HWND hwnd,
 				// Make the text entry box active
 				SetFocus(GetDlgItem(hwnd, IDC_HOSTNAME_EDIT));
 				if (_this->m_repeater)
-					SetDlgItemText(hwnd, IDC_HOSTNAME_STATIC, "Repeater:");
+					SetDlgItemTextW(hwnd, IDC_HOSTNAME_STATIC, ServerLabel(IDS_TW_REPEATER).c_str());
 			}
 			
 			SetForegroundWindow(hwnd);

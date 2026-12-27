@@ -33,6 +33,7 @@
 
 #include "stdhdrs.h"
 #include "res/resource.h"
+#include "ViewerText.h"
 #include "FullScreenTitleBar.h"
 #include "Log.h"
 #include "common/win32_helpers.h"
@@ -265,7 +266,8 @@ void CTitleBar::CreateDisplay()
 				(HMENU)tbIDC_SCREEN,
                 hInstance,
 				nullptr);
-	CreateToolTipForRect(Screen, ScreenTip, _T("Scaling: Fit to screen, 1:1"));
+	static std::wstring tipScreen = ViewerText(IDS_TW_TIP_SCREEN);
+	CreateToolTipForRect(Screen, ScreenTip, tipScreen.data());
 
 	Photo=CreateWindow(_T("BUTTON"),
 				_T("Photo"),
@@ -274,7 +276,8 @@ void CTitleBar::CreateDisplay()
 				(HMENU)tbIDC_PHOTO,
                 hInstance,
 				nullptr);
-	CreateToolTipForRect(Photo, PhotoTip, _T("Screenshot, double click for settings"));
+	static std::wstring tipPhoto = ViewerText(IDS_TW_TIP_PHOTO);
+	CreateToolTipForRect(Photo, PhotoTip, tipPhoto.data());
 
 	SwitchMonitor=CreateWindow(_T("STATIC"),
 				_T("SwitchMonitor"),
@@ -283,7 +286,8 @@ void CTitleBar::CreateDisplay()
 				(HMENU)tbIDC_SWITCHMONITOR,
                 hInstance,
 				nullptr);
-	CreateToolTipForRect(SwitchMonitor, SwitchMonitorTip, _T("Switch monitor"));
+	static std::wstring tipSwitchMonitor = ViewerText(IDS_TW_TIP_SWITCHMONITOR);
+	CreateToolTipForRect(SwitchMonitor, SwitchMonitorTip, tipSwitchMonitor.data());
 
 	Chat = CreateWindow(_T("STATIC"),
 		_T("Chat"),
@@ -292,7 +296,8 @@ void CTitleBar::CreateDisplay()
 		(HMENU)tbIDC_CHAT,
 		hInstance,
 		nullptr);
-	CreateToolTipForRect(Chat, ChatTip, _T("Start Chat"));
+	static std::wstring tipChat = ViewerText(IDS_TW_TIP_CHAT);
+	CreateToolTipForRect(Chat, ChatTip, tipChat.data());
 
 	FT = CreateWindow(_T("STATIC"),
 		_T("FT"),
@@ -301,7 +306,8 @@ void CTitleBar::CreateDisplay()
 		(HMENU)tbIDC_FT,
 		hInstance,
 		nullptr);
-	CreateToolTipForRect(FT, FTTip, _T("File Transfer"));
+	static std::wstring tipFT = ViewerText(IDS_TW_TIP_FT);
+	CreateToolTipForRect(FT, FTTip, tipFT.data());
 
 	//Pin button
 	Pin=CreateWindow(_T("STATIC"),
@@ -485,7 +491,7 @@ LRESULT CALLBACK CTitleBar::WndProc(HWND hwnd, UINT iMsg,
 					if (TitleBarThis->Fit == TRUE)
 						::SendMessage(TitleBarThis->Parent, tbWM_PHOTO, 0, 0);
 					else
-						yesUVNCMessageBox(m_hInstResDLL, TitleBarThis->Parent, _T("Function only supported in 1:1 mode"), _T("UltraVNC Viewer - Snapshot"), MB_ICONINFORMATION);
+						yesUVNCMessageBox(m_hInstResDLL, TitleBarThis->Parent, ViewerText(IDS_TW_SNAP_SCALE).data(), ViewerText(IDS_N5).data(), MB_ICONINFORMATION);
 				if(LOWORD(wParam) == tbIDC_SWITCHMONITOR)
 					::SendMessage(TitleBarThis->Parent, tbWM_SWITCHMONITOR, 0, 0);
 

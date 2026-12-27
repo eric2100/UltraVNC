@@ -89,9 +89,9 @@ Get-ChildItem -LiteralPath $stockApp | Copy-Item -Destination $app -Recurse
 $installerInputs = [ordered]@{
     (Join-Path $stockApp 'UVNC_Launch.exe') = '64\UVNC_Launch.exe'
     (Join-Path $stockApp 'ultravnc.cer') = 'ultravnc.cer'
-    (Join-Path $stockApp 'Changes.txt') = 'text\Changes.txt'
+    (Join-Path $PSScriptRoot 'text\Changes.txt') = 'text\Changes.txt'
     (Join-Path $stockApp 'Licence.txt') = 'text\Licence.txt'
-    (Join-Path $stockApp 'Info.txt') = 'text\Info.txt'
+    (Join-Path $PSScriptRoot 'text\Info.txt') = 'text\Info.txt'
     (Join-Path $stockTmp 'UltraVNC.ico') = 'icon\UltraVNC.ico'
     (Join-Path $stockTmp 'isxdl.dll') = 'download\isxdl.dll'
     (Join-Path $PSScriptRoot 'art\remote-desktops.png') = 'art\remote-desktops.png'
@@ -123,7 +123,7 @@ $manifest = foreach ($relativePath in $remoteFiles) {
 $manifest | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stage 'payload.json') -Encoding utf8
 
 Invoke-BuildTool $InnoCompiler @((Join-Path $stage 'UltraVNC-ZhTW.iss'))
-$filename = 'UltraVNC-1.8.4.6-dev-x64-zh-TW-Enhanced-Setup.exe'
+$filename = 'UltraVNC-1.8.4.7-dev-x64-zh-TW-Enhanced-Setup.exe'
 $installer = Join-Path $OutDir $filename
 Copy-Item -LiteralPath (Join-Path $stage "setupfile\$filename") -Destination $installer
 Get-FileHash -LiteralPath $installer -Algorithm SHA256

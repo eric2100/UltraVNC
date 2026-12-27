@@ -96,18 +96,18 @@ IDB_FT                  BITMAP                  "stat\\FT.bmp"
 // TEXTINCLUDE
 //
 
-1 TEXTINCLUDE
+1 TEXTINCLUDE 
 BEGIN
     "resource.h\0"
 END
 
-2 TEXTINCLUDE
+2 TEXTINCLUDE 
 BEGIN
     "#include ""afxres.h""\r\n"
     "\0"
 END
 
-3 TEXTINCLUDE
+3 TEXTINCLUDE 
 BEGIN
     "#include ""version.rc2""\0"
 END
@@ -291,7 +291,7 @@ END
 
 IDD_SESSION_DLG DIALOGEX 0, 0, 290, 278
 STYLE DS_SETFONT | DS_MODALFRAME | DS_SETFOREGROUND | DS_FIXEDSYS | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "UltraVNC 檢視器 - (VERSION)"
+CAPTION "UltraVNC 檢視器 - (VERSION)｜流浪翰自製加強版"
 FONT 11, "MS Shell Dlg", 400, 0, 0x0
 BEGIN
     COMBOBOX        IDC_HOSTNAME_EDIT,68,24,144,66,CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP
@@ -442,7 +442,7 @@ END
 
 IDD_APP_ABOUT DIALOGEX 0, 0, 264, 66
 STYLE DS_SETFONT | DS_MODALFRAME | DS_SETFOREGROUND | DS_FIXEDSYS | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "UltraVNC 非官方・流浪翰繁中加強版"
+CAPTION "UltraVNC 1.8.4.7-dev.1 非官方・流浪翰自製加強版"
 FONT 11, "MS Shell Dlg", 400, 0, 0x0
 BEGIN
     DEFPUSHBUTTON   "確定",IDOK,207,45,50,14
@@ -665,7 +665,7 @@ BEGIN
     CONTROL         "自動接受(接聽模式)",IDC_AUTOACCEPT,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,4,65,262,10
     CONTROL         "忽略加密警告(接聽)",IDC_AUTOACCEPTNOWARN,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,4,75,262,10
     CONTROL         "隱藏選單",IDC_HIDEMENU,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,4,85,120,10
-    CONTROL         "優先使用 VNC 密碼驗證",2085,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,131,85,135,10
+    CONTROL         "優先使用 VNC 密碼驗證",IDC_PREFER_VNCAUTH,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,131,85,135,10
     EDITTEXT        IDC_EDITCUSTOMMESSAGE,4,116,262,25,ES_MULTILINE
     LTEXT           "連線時通知",IDC_STATIC,4,108,262,8
     CONTROL         "僅有密碼的伺服器",IDC_ONLYPASSWORD,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,135,35,131,10
@@ -1171,20 +1171,6 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_CERT_INVALID "無法驗證伺服器憑證"
-    IDS_CERT_VIEW "檢視憑證"
-    IDS_CERT_REMEMBER "記住這張伺服器憑證"
-    IDS_CERT_CONTINUE "請先確認這是你要連線的伺服器，並核對憑證，再決定是否繼續。"
-    IDS_CERT_UNTRUSTED_ROOT "這張憑證的發行者不受這台電腦信任。"
-    IDS_CERT_NAME_MISMATCH "憑證上的名稱與連線使用的主機名稱或 IP 位址不符。"
-    IDS_CERT_EXPIRED "這張憑證已過期，或尚未開始生效。"
-    IDS_CERT_UNKNOWN_ERROR "Windows 無法驗證伺服器憑證。"
-END
-
-
-
-STRINGTABLE
-BEGIN
     IDR_TRAY                "UltraVNC 檢視器正在等候連線"
 END
 
@@ -1217,7 +1203,7 @@ END
 STRINGTABLE
 BEGIN
     IDS_H101                "資料夾傳送警告"
-    IDS_H102                "檔案或資料夾名稱早已存在."
+    IDS_H102                "檔案或資料夾名稱已存在。"
     IDS_L94                 "伺服器已關閉連結"
     IDS_STRING50275         "登入者要求檢視加密但伺服器不支援."
     IDS_STRING50276         "你是否想繼續?"
@@ -1321,15 +1307,16 @@ BEGIN
     IDS_H3                  "伺服器拒絕傳檔。可能已停用檔案傳輸、無法辨識使用者，或版本不相容。"
     IDS_H4                  " 連線..."
     IDS_H5                  "使用者已取消傳輸"
+    IDS_FT_BATCH_RESULT "完成 %d 個，失敗 %d 個，略過 %d 個"
     IDS_H6                  "傳輸完成"
     IDS_H7                  "使用者已取消傳輸"
     IDS_H8                  " > 正在讀取本機資料夾…"
     IDS_H9                  " > 無法存取本機磁碟機。"
-    IDS_H10                 " > 錯誤： 媒體不存在於遠端磁碟上."
+    IDS_H10                 " > 錯誤: 媒體不存在於遠端磁碟上."
     IDS_H11                 " > 瀏覽遙端目錄. 請等待..."
-    IDS_H12                 " 錯誤： 檔案"
+    IDS_H12                 " 錯誤: 檔案"
     IDS_H13                 " 未能進入遠端電腦"
-    IDS_H14                 "錯誤： 未有足夠空間於遠端磁碟之"
+    IDS_H14                 "錯誤: 未有足夠空間於遠端磁碟之"
     IDS_H15                 "接收檔案中"
     IDS_H16                 "未能建立在本地電腦"
     IDS_H17                 "檔案"
@@ -1341,14 +1328,14 @@ BEGIN
     IDS_M2                  "個檔案及資料夾更名警告"
     IDS_M3                  "個檔案及資料夾更名"
     IDS_M4                  "請輸入新名稱:"
-    IDS_M5                  "錯誤： 更名失敗為 "
+    IDS_M5                  "錯誤：無法重新命名為 "
     IDS_M6                  "本地已更名"
     IDS_M7                  "為 "
     IDS_M8                  "遠端已更名"
     IDS_H94                 "資料夾刪除警告"
-    IDS_H95                 "你確定要刪除本地資料夾"
+    IDS_H95                 "你確定要刪除本機資料夾"
     IDS_H96                 "你確定要刪除遠端資料夾"
-    IDS_H97                 "未能刪除本地資料夾"
+    IDS_H97                 "未能刪除本機資料夾"
     IDS_H98                 "未能刪除遠端資料夾"
     IDS_H99                 "未能刪除資料夾"
     IDS_H100                "建立新資料夾"
@@ -1358,13 +1345,13 @@ END
 STRINGTABLE
 BEGIN
     IDS_H18                 "已成功地接受..."
-    IDS_H19                 "錯誤： 傳送的檔案"
+    IDS_H19                 "錯誤: 傳送的檔案"
     IDS_H20                 "遠端電腦無效.已取消."
-    IDS_H21                 "錯誤： 檔案存取有問題"
+    IDS_H21                 "錯誤: 檔案存取有問題"
     IDS_H22                 "傳送檔案中"
-    IDS_H23                 "錯誤： 檔案存取有問題"
+    IDS_H23                 "錯誤: 檔案存取有問題"
     IDS_H24                 "遠端電腦未能建立 "
-    IDS_H25                 "錯誤： -> 此檔案"
+    IDS_H25                 "錯誤: -> 此檔案"
     IDS_H26                 "可能電腦已鎖定或者遠端電腦磁碟空間不足 "
     IDS_H27                 "已成功地傳送..."
     IDS_H28                 "本地電腦無效.已取消."
@@ -1391,8 +1378,8 @@ BEGIN
     IDS_H45                 "個項目到本機"
     IDS_H46                 "請選取要刪除的檔案。\n一次只能刪除一個檔案。"
     IDS_H47                 "檔案刪除警告"
-    IDS_H48                 "你確定要刪除本地檔案"
-    IDS_H49                 "未能刪除本地檔案"
+    IDS_H48                 "你確定要刪除本機檔案"
+    IDS_H49                 "未能刪除本機檔案"
 END
 
 STRINGTABLE
@@ -1400,8 +1387,8 @@ BEGIN
     IDS_H50                 "已刪除"
     IDS_H51                 "你確定要刪除遠端檔案"
     IDS_H52                 "請輸入本機新資料夾的名稱"
-    IDS_H53                 "未能建立本地資料夾"
-    IDS_H54                 "本地資料夾"
+    IDS_H53                 "未能建立本機資料夾"
+    IDS_H54                 "本機資料夾"
     IDS_H55                 "已建立 "
     IDS_H56                 "請輸入遠端新資料夾的名稱"
     IDS_H57                 "檔案傳輸"
@@ -1412,7 +1399,7 @@ BEGIN
     IDS_J2                  "UltraVNC 檢視器全螢幕模式"
     IDS_K2                  "錯誤儲存檔案"
     IDS_K1                  "無效的檔案名稱"
-    IDS_K3                  "你想將密碼儲存到此檔案嗎？ \n\r將密碼儲存到檔案中是不安全的."
+    IDS_K3                  "你想將密碼儲存到此檔案嗎 ? \n\r將密碼儲存到檔案中是不安全的."
 END
 
 STRINGTABLE
@@ -1428,21 +1415,21 @@ END
 STRINGTABLE
 BEGIN
     IDS_H58                 "個檔案或資料夾"
-    IDS_H59                 "解壓資料夾"
+    IDS_H59                 "解壓縮資料夾"
     IDS_H60                 "接收中. 請等待..."
     IDS_H61                 "遠端資料夾"
-    IDS_H62                 "當接收遠端資料夾解壓時發生錯誤 "
+    IDS_H62                 "解壓縮收到的遠端資料夾時發生錯誤 "
     IDS_H63                 "已放棄."
-    IDS_H64                 "壓縮本地資料夾"
+    IDS_H64                 "壓縮本機資料夾"
     IDS_H65                 "傳送中. 請等待..."
-    IDS_H66                 "本地資料夾"
+    IDS_H66                 "本機資料夾"
     IDS_H67                 "已成功地壓縮."
-    IDS_H68                 "當壓縮本地資料夾時發生錯誤 (部分檔案受保護)"
+    IDS_H68                 "當壓縮本機資料夾時發生錯誤 (部分檔案受保護)"
     IDS_H69                 "已放棄傳送."
     IDS_H70                 "已成功地傳送."
     IDS_H71                 "遠端資料夾"
-    IDS_H72                 "早已存在.\n\n 你確定要覆寫所有檔案與及資料夾嗎？"
-    IDS_H73                 "本地資料夾"
+    IDS_H72                 "早已存在.\n\n 你確定要覆寫所有檔案與及資料夾嗎 ?"
+    IDS_H73                 "本機資料夾"
 END
 
 STRINGTABLE
@@ -1516,7 +1503,92 @@ BEGIN
     IDS_L51                 "很抱歉- 這臺伺服器使用舊的認證方案\n但早已不再支援."
     IDS_L52                 "通訊協議版本錯誤 "
     IDS_L53                 "無密碼"
-    IDS_L54                 "已取消認證"
+    IDS_TW_RETRY                       "連線失敗，%d 秒後重試（剩下 %d 次）"
+    IDS_TW_RECONNECT                   "UltraVNC 檢視器 - 連線中斷，正在重新連線（%hs）"
+    IDS_TW_AUTH_ERASE                  "無法通過 %s:%d 的驗證。\n\n要從 Windows 認證管理員移除這台主機已儲存的認證嗎？"
+    IDS_TW_AUTH_TITLE                  "UltraVNC 檢視器 - 身分驗證"
+    IDS_TW_AUTH_NONE                   "找不到可用的驗證方式。"
+    IDS_TW_AUTH_SCHEME                 "無法辨識驗證方式。"
+    IDS_TW_AUTH_REPLY                  "驗證回應無效。"
+    IDS_TW_AUTH_UNSAFE                 "已拒絕不安全的連線。"
+    IDS_TW_AUTH_REFUSED                "你已拒絕不安全的連線。"
+    IDS_TW_AUTH_UNTRUSTED              "你已拒絕連線到不受信任的伺服器。"
+    IDS_TW_AUTH_DECLINED               "你已拒絕這次連線。"
+    IDS_TW_ENCRYPTION                  "加密**"
+    IDS_TW_TOOL_CLIP                   "以按鍵輸入剪貼簿文字（Ctrl+Alt+Shift+V）"
+    IDS_TW_CTRL_DOWN                   "按住 Ctrl"
+    IDS_TW_CTRL_UP                     "放開 Ctrl"
+    IDS_TW_ALT_DOWN                    "按住 Alt"
+    IDS_TW_ALT_UP                      "放開 Alt"
+    IDS_TW_CONN_INFO                   "已連線至 %s\r\n\r\n主機：%s  連接埠：%d\r\n%s %s  %s\r\n\r\n遠端桌面：%u × %u，色深 %u 位元\r\n目前色深：%u 位元\r\n預估連線速度：%u kbit/s\r\n通訊協定版本：%d.%d\r\n鍵盤配置：%s\r\n使用的外掛程式：%hs - %hs"
+    IDS_TW_PORT                        "連接埠"
+    IDS_TW_CONN_TITLE                  "UltraVNC 檢視器 - 連線資訊"
+    IDS_TW_FT_PAYLOAD                  "檔案傳輸資料超過大小上限。"
+    IDS_TW_FT_CAPS                     "遠端傳回的檔案傳輸功能資訊無效。"
+    IDS_TW_FT_DIRECTORY                "遠端資料夾中的檔名缺少結尾字元。"
+    IDS_TW_FT_ENTRY                    "遠端資料夾項目超過大小上限。"
+    IDS_TW_FT_DRIVES                   "遠端磁碟機清單超過大小上限。"
+    IDS_TW_FT_DRIVE                    "遠端磁碟機資訊無效。"
+    IDS_TW_FT_BAD_NAME                 "遠端檔名長度無效。"
+    IDS_TW_FT_CHECKSUM                 "檔案檢查碼的資料長度無效。"
+    IDS_TW_FT_REJECT                   " %s < 遠端檔名無效 >"
+    IDS_TW_FT_SELECTED                 " %s < 選取的檔案 > %s"
+    IDS_TW_TIP_SCREEN                  "切換符合視窗大小與原始大小（1:1）"
+    IDS_TW_TIP_PHOTO                   "擷取畫面，按兩下可開啟設定"
+    IDS_TW_TIP_SWITCHMONITOR           "切換螢幕"
+    IDS_TW_TIP_CHAT                    "開啟聊天"
+    IDS_TW_TIP_FT                      "檔案傳輸"
+    IDS_TW_SNAP_SCALE                  "請先切換到原始大小（1:1）再擷取畫面。"
+    IDS_TW_FT_STATUS_WAIT              " 尚無傳輸狀態"
+    IDS_TW_PROTO_READ_PLUGIN           "連線失敗，無法讀取通訊協定版本。\r\n\r\n可能的原因：\r\n- 伺服器使用 DSM 外掛程式，但檢視器尚未選取外掛程式。\r\n- 檢視器與伺服器的 DSM 外掛程式不相容。\r\n- 其中一端的外掛程式設定有誤。\r\n- 密碼錯誤。\r\n- 伺服器只允許一個使用 DSM 外掛程式的連線，目前已有其他檢視器連線。"
+    IDS_TW_PROTO_END                   "連線失敗，資料串流已結束。\r\n\r\n可能的原因：\r\n- 其他使用者正在接聽這個 ID。\r\n- 網路連線不穩定。"
+    IDS_TW_PROTO_READ                  "連線失敗，無法讀取通訊協定版本。\r\n\r\n可能的原因：\r\n- 伺服器使用 DSM 外掛程式，但檢視器尚未選取外掛程式。\r\n- 檢視器與伺服器的 RFB 通訊協定版本不相容。\r\n- 網路連線不穩定。"
+    IDS_TW_PROTO_INVALID_PLUGIN        "連線失敗，通訊協定無效。\r\n\r\n可能的原因：\r\n- 伺服器使用 DSM 外掛程式，但檢視器尚未選取外掛程式。\r\n- 檢視器與伺服器的 DSM 外掛程式不相容。\r\n- 其中一端的外掛程式設定有誤。\r\n- 密碼錯誤。\r\n- 伺服器只允許一個使用 DSM 外掛程式的連線，目前已有其他檢視器連線。"
+    IDS_TW_PROTO_INVALID               "連線失敗，通訊協定無效。\r\n\r\n可能的原因：\r\n- 伺服器使用 DSM 外掛程式，但檢視器尚未選取外掛程式。\r\n- 檢視器與伺服器的 RFB 通訊協定版本不相容。"
+    IDS_TW_PROTO_PROXY_READ_PLUGIN     "無法連線到 Proxy 伺服器，無法讀取通訊協定版本。\r\n\r\n可能的原因：\r\n- 伺服器使用 DSM 外掛程式，但檢視器尚未選取外掛程式。\r\n- 檢視器與伺服器的 DSM 外掛程式不相容。\r\n- 其中一端的外掛程式設定有誤。\r\n- 密碼錯誤。\r\n- 伺服器只允許一個使用 DSM 外掛程式的連線，目前已有其他檢視器連線。"
+    IDS_TW_PROTO_PROXY_READ            "無法連線到 Proxy 伺服器，無法讀取通訊協定版本。\r\n\r\n可能的原因：\r\n- 伺服器使用 DSM 外掛程式，但檢視器尚未選取外掛程式。\r\n- 檢視器與伺服器的 RFB 通訊協定版本不相容。\r\n- 網路連線不穩定。"
+    IDS_TW_PROTO_PROXY_INVALID_PLUGIN  "無法連線到 Proxy 伺服器，通訊協定無效。\r\n\r\n可能的原因：\r\n- 伺服器使用 DSM 外掛程式，但檢視器尚未選取外掛程式。\r\n- 檢視器與伺服器的 DSM 外掛程式不相容。\r\n- 其中一端的外掛程式設定有誤。\r\n- 密碼錯誤。\r\n- 伺服器只允許一個使用 DSM 外掛程式的連線，目前已有其他檢視器連線。"
+    IDS_TW_PROTO_PROXY_INVALID         "無法連線到 Proxy 伺服器，通訊協定無效。\r\n\r\n可能的原因：\r\n- 伺服器使用 DSM 外掛程式，但檢視器尚未選取外掛程式。\r\n- 檢視器與伺服器的 RFB 通訊協定版本不相容。"
+    IDS_TW_ERR_LAYER2                  "最多只能串接兩種驗證方式。"
+    IDS_TW_ERR_SECURE                  "無法串接多個 SecureVNC 外掛程式驗證方式。"
+    IDS_TW_ERR_NEXT_SCHEME             "目前驗證方式的後續回應無效。"
+    IDS_TW_ERR_NEXT_REPLY              "後續驗證回應無效。"
+    IDS_TW_ERR_LAYER6                  "最多只能串接六種驗證方式。"
+    IDS_TW_ERR_MSLOGON                 "無法在此使用 MS-Logon I 驗證。"
+    IDS_TW_ERR_KEYGEN                  "無法產生 X25519 金鑰組。"
+    IDS_TW_ERR_KEYEX                   "X25519 金鑰交換失敗。"
+    IDS_TW_ERR_IDEA                    "已不支援 IDEA 驗證。"
+    IDS_TW_ERR_BUFFER                  "緩衝區過大。"
+    IDS_TW_ERR_FRAME                   "畫面緩衝區的尺寸無效。"
+    IDS_TW_ERR_DIB                     "無法建立點陣圖（CreateDIBSection）。"
+    IDS_TW_ERR_UPDATE                  "伺服器傳回的畫面更新區域無效。"
+    IDS_TW_ERR_COMP                    "壓縮畫面區域的大小無效。"
+    IDS_TW_ERR_XZ                      "XZ 壓縮畫面區域的大小無效。"
+    IDS_TW_ERR_CLIP_LENGTH             "延伸剪貼簿的資料長度無效。"
+    IDS_TW_ERR_CLIP_MESSAGE            "延伸剪貼簿訊息無效。"
+    IDS_TW_ERR_READ                    "網路讀取長度無效。"
+    IDS_TW_ERR_PAYLOAD                 "讀取的畫面區域超出資料範圍。"
+    IDS_TW_ERR_RESIZE                  "調整後的畫面緩衝區尺寸無效。"
+    IDS_TW_ERR_RECTBUF                 "畫面區域的緩衝區大小無效。"
+    IDS_TW_ERR_PIXEL                   "畫面區域的像素資料不完整。"
+    IDS_TW_ERR_CACHE                   "壓縮的畫面快取區域清單無效。"
+    IDS_TW_ERR_CURSOR                  "游標圖案超過大小上限。"
+    IDS_TW_ERR_TIGHT                   "伺服器傳回的 Tight 畫面區域無效。"
+    IDS_TW_ERR_JPEG_DIM                "JPEG 緩衝區尺寸無效。"
+    IDS_TW_ERR_JPEG_BUF                "JPEG 暫存緩衝區超過大小上限。"
+    IDS_TW_ERR_JPEG_DIFF               "JPEG 尺寸與畫面更新區域不符。"
+    IDS_TW_ERR_JPEG_TRUNC              "JPEG 畫面區域的資料不完整。"
+    IDS_TW_ERR_JPEG_PIXEL              "JPEG 像素格式無效。"
+    IDS_TW_ERR_COMP_DATA               "壓縮的畫面區域資料無效。"
+    IDS_TW_ERR_ZLIB_BUF                "指定的 zlib 緩衝區大小無效。"
+    IDS_TW_ERR_ZLIB_MEM                "記憶體不足，無法配置 zlib 緩衝區。"
+    IDS_TW_ERR_DH_PARAM                "AppleDH：伺服器傳回的 DH 參數無效。"
+    IDS_TW_ERR_DH_GEN                  "AppleDH：無法產生 DH 金鑰。"
+    IDS_TW_ERR_DH_PUB                  "AppleDH：無法匯出 DH 公開金鑰。"
+    IDS_TW_ERR_DH_AGREE                "AppleDH：DH 金鑰協議失敗。"
+    IDS_TW_ERR_DH_DERIVE               "AppleDH：無法使用 MD5 衍生金鑰。"
+    IDS_TW_ERR_DH_ENCRYPT              "AppleDH：無法加密認證資料。"
+    IDS_L54                 "已取消驗證"
     IDS_L55                 "已接受密碼 "
     IDS_L56                 "密碼錯誤 "
     IDS_L57                 "VNC 認證無效 !"
@@ -1541,7 +1613,7 @@ BEGIN
     IDS_L72                 "UltraVNC 檢視器狀態為 "
     IDS_L73                 "UltraVNC 檢視器狀態"
     IDS_L74                 "沒有連線 "
-    IDS_L75                 "你確定要離開嗎？"
+    IDS_L75                 "你確定要離開嗎 ?"
     IDS_L76                 "關閉 UltraVNC 檢視器"
 END
 
@@ -1572,8 +1644,16 @@ BEGIN
     IDS_TLS9                "異常的解密訊息結果"
     IDS_TLS10               "ApplyControlToken 失效"
     IDS_TLS11               "CertGetCertificateChain 失效"
-    IDS_N1                  "沒有專案在檢視清單中"
-    IDS_N2                  "VNC 伺服器未有選擇"
+    IDS_CERT_INVALID        "無法驗證伺服器憑證"
+    IDS_CERT_VIEW           "檢視憑證"
+    IDS_CERT_REMEMBER       "記住這張伺服器憑證"
+    IDS_CERT_CONTINUE       "請先確認這是你要連線的伺服器，並核對憑證，再決定是否繼續。"
+    IDS_CERT_UNTRUSTED_ROOT "這張憑證的發行者不受這台電腦信任。"
+    IDS_CERT_NAME_MISMATCH  "憑證上的名稱與連線使用的主機名稱或 IP 位址不符。"
+    IDS_CERT_EXPIRED        "這張憑證已過期，或尚未開始生效。"
+    IDS_CERT_UNKNOWN_ERROR  "Windows 無法驗證伺服器憑證。"
+    IDS_N1                  "請先從清單選取項目。"
+    IDS_N2                  "請先選取 VNC 伺服器。"
     IDS_N3                  "TCVNC 多點觸控裝置"
     IDS_N4                  "此功能祇支援在 1:1 模式下"
     IDS_N5                  "UltraVNC 檢視器 - 螢幕擷取"
@@ -1583,6 +1663,36 @@ BEGIN
     IDS_N9                  "UltraVNC 檢視器 -"
     IDS_N10                 "所有顯示器"
     IDS_N11                 "預設顯示器"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_VIEWER_KEY_WARNING "使用 VNC 密碼作為加密金鑰並不安全。"
+    IDS_VIEWER_KEY_RISK "密碼可能會遭到破解。"
+    IDS_VIEWER_ENCRYPTION_READY "加密功能已啟用。"
+    IDS_UPLOAD_ERROR "上傳錯誤"
+    IDS_UPLOAD_STATUS "上傳狀態"
+    IDS_UPLOAD_COMPLETE "上傳完成"
+    IDS_UPLOAD_LOCAL "請指定本機檔案路徑。"
+    IDS_UPLOAD_REMOTE "請指定遠端路徑。"
+    IDS_UPLOAD_MISSING "找不到本機檔案：\n%s"
+    IDS_UPLOAD_DENIED "伺服器未允許檔案傳輸。\n等候時間上限為 10 秒。"
+    IDS_UPLOAD_ABORT "上傳已中止。"
+    IDS_UPLOAD_FAILED "上傳失敗。"
+    IDS_UPLOAD_SUCCESS "檔案已上傳。\n\n本機：%s\n遠端：%s"
+    IDS_VIEWER_UNZIPPED "資料夾已解壓縮。"
+    IDS_VIEWER_UNZIPPING "正在解壓縮資料夾…"
+    IDS_VIEWER_SECURE_FAILED "SecureVNC 驗證失敗，無法使用外掛程式介面。"
+    IDS_VIEWER_CLIP_LIMIT "剪貼簿內容超過 4096 個字元，未輸入任何文字。"
+    IDS_VIEWER_CLIP_TITLE "以按鍵方式輸入剪貼簿內容"
+    IDS_VIEWER_REMOVED "已從認證管理員移除儲存的密碼。"
+    IDS_VIEWER_NO_PASSWORD "找不到為此連線儲存的密碼。"
+    IDS_VIEWER_VM_UNSUPPORTED "伺服器不支援 xvp 虛擬機器電源控制。"
+    IDS_VIEWER_VM_TITLE "UltraVNC 檢視器 - 虛擬機器電源"
+    IDS_VIEWER_VM_OFF "確定要關閉遠端虛擬機器嗎？"
+    IDS_VIEWER_VM_REBOOT "確定要重新啟動遠端虛擬機器嗎？"
+    IDS_VIEWER_VM_RESET "確定要重設遠端虛擬機器嗎？"
+    IDS_VIEWER_UPGRADE "建議更新伺服器。"
 END
 
 STRINGTABLE
@@ -1597,62 +1707,6 @@ BEGIN
     IDS_TAB_CONF            "設定"
     IDS_L95                 "顯示選項"
     IDS_L96                 "隱藏選項"
-    IDS_L97                 "主機位址"
-    IDS_L98                 "連線 ID"
-    IDS_L99                 "中繼器位址"
-END
-
-#endif    // Chinese (Simplified, PRC) resources
-/////////////////////////////////////////////////////////////////////////////
-
-
-
-#ifndef APSTUDIO_INVOKED
-/////////////////////////////////////////////////////////////////////////////
-//
-// Generated from the TEXTINCLUDE 3 resource.
-//
-#include "version.rc2"
-/////////////////////////////////////////////////////////////////////////////
-#endif    // not APSTUDIO_INVOKED
-
-
-STRINGTABLE
-BEGIN
-    IDS_VIEWER_AUTH_CANCELLED "已取消驗證"
-    IDS_VIEWER_KEY_WARNING "用 VNC 密碼當加密金鑰並不安全，"
-    IDS_VIEWER_KEY_RISK "密碼可能會被破解！"
-    IDS_VIEWER_ENCRYPTION_READY "加密功能已啟用。"
-    IDS_UPLOAD_ERROR "上傳錯誤"
-    IDS_UPLOAD_STATUS "上傳狀態"
-    IDS_UPLOAD_COMPLETE "上傳完成"
-    IDS_UPLOAD_LOCAL "請指定本機檔案路徑。"
-    IDS_UPLOAD_REMOTE "請指定遠端路徑。"
-    IDS_UPLOAD_MISSING "找不到本機檔案：\n%s"
-    IDS_UPLOAD_DENIED "等候 10 秒後，伺服器仍未允許傳檔。"
-    IDS_UPLOAD_ABORT "上傳已中止。"
-    IDS_UPLOAD_FAILED "上傳失敗。"
-    IDS_UPLOAD_SUCCESS "檔案已上傳。\n\n本機：%s\n遠端：%s"
-    IDS_VIEWER_UNZIPPED "資料夾已解壓縮。"
-    IDS_VIEWER_UNZIPPING "正在解壓縮資料夾…"
-    IDS_VIEWER_SECURE_FAILED "SecureVNC 外掛程式驗證失敗（介面可用）。"
-    IDS_VIEWER_CLIP_LIMIT "剪貼簿內容超過 4096 個字元，未輸入任何文字。"
-    IDS_VIEWER_CLIP_TITLE "以按鍵方式輸入剪貼簿內容"
-    IDS_VIEWER_REMOVED "已從認證管理員移除儲存的密碼。"
-    IDS_VIEWER_NO_PASSWORD "找不到這個連線儲存的密碼。"
-    IDS_VIEWER_SNAP_TITLE "UltraVNC 檢視器 - 擷取畫面"
-    IDS_VIEWER_VM_UNSUPPORTED "伺服器不支援 xvp 虛擬機器電源控制。"
-    IDS_VIEWER_VM_TITLE "UltraVNC 檢視器 - 虛擬機器電源"
-    IDS_VIEWER_VM_OFF "確定要關閉遠端虛擬機器嗎？"
-    IDS_VIEWER_VM_REBOOT "確定要重新啟動遠端虛擬機器嗎？"
-    IDS_VIEWER_VM_RESET "確定要重設遠端虛擬機器嗎？"
-    IDS_PASTE_ENABLE "Ctrl+V 直接傳送檔案（僅限這次連線）"
-    IDS_PASTE_NOW "貼到遠端資料夾…"
-    IDS_PASTE_INVALID "請先在同一個本機資料夾複製檔案或資料夾。剪下、連結或不支援的路徑無法貼上。"
-    IDS_PASTE_CHOOSE "請選擇遠端資料夾，再按「傳送」。"
-    IDS_PASTE_READY "請核對選取的項目和遠端資料夾，再按「傳送」。"
-    IDS_PASTE_BUSY "請先關閉傳檔或聊天視窗。"
-    IDS_FT_BATCH_RESULT "完成 %d 個，失敗 %d 個，略過 %d 個"
     IDS_VIEWER_SYSMENU_TAKE_SNAPSHOT "擷取畫面  \tCtrl+Alt+Shift+S"
     IDS_VIEWER_SYSMENU_ENABLE_AUTOMATIC_SYNCHRONIZATION "啟用自動同步"
     IDS_VIEWER_SYSMENU_TEXT_UNICODE "文字（Unicode）"
@@ -1684,4 +1738,30 @@ BEGIN
     IDS_VIEWER_SYSMENU_SAVE_AS "另存新檔"
     IDS_VIEWER_SYSMENU_CLEAR_SAVED_PASSWORD "清除已儲存的密碼"
     IDS_VIEWER_SYSMENU_CLOSE_DAEMON "關閉監聽程式"
+    IDS_DROP_DENIED "這次連線無法傳送檔案。請檢查僅供檢視、剪貼簿及傳檔權限。"
+    IDS_PASTE_ENABLE "Ctrl+V 直接傳送檔案（僅限這次連線）"
+    IDS_PASTE_NOW "貼到遠端資料夾…"
+    IDS_PASTE_INVALID "請先在同一個本機資料夾複製檔案或資料夾。剪下、連結或不支援的路徑無法貼上。"
+    IDS_PASTE_CHOOSE "請選擇遠端資料夾，再按「傳送」。"
+    IDS_PASTE_READY "請核對選取的項目和遠端資料夾，再按「傳送」。"
+    IDS_PASTE_BUSY "請先關閉傳檔或聊天視窗。"
+    IDS_QUICK_DETAILS "檔案傳送中（點此查看詳情或取消）"
+    IDS_L97                 "主機位址"
+    IDS_L98                 "連線 ID"
+    IDS_L99                 "中繼器位址"
 END
+
+#endif    // Chinese (Simplified, PRC) resources
+/////////////////////////////////////////////////////////////////////////////
+
+
+
+#ifndef APSTUDIO_INVOKED
+/////////////////////////////////////////////////////////////////////////////
+//
+// Generated from the TEXTINCLUDE 3 resource.
+//
+#include "version.rc2"
+/////////////////////////////////////////////////////////////////////////////
+#endif    // not APSTUDIO_INVOKED
+

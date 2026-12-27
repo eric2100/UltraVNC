@@ -11,6 +11,7 @@
 
 #include "DlgChangePassword.h"
 #include "resource.h"
+#include "ServerLabel.h"
 #include "common/win32_helpers.h"
 #include "SettingsManager.h"
 
@@ -54,9 +55,9 @@ DlgChangePassword::DlgChangePassword()
 }
 DlgChangePassword::~DlgChangePassword() {}
 
-int DlgChangePassword::ShowDlg(HWND parentWindow, char* title, int passwordSize)
+int DlgChangePassword::ShowDlg(HWND parentWindow, UINT titleId, int passwordSize)
 {
-	strcpy_s(this->title, title);
+	this->titleId = titleId;
 	this->passwordSize = passwordSize;
 
 	int a = DialogBoxParam(
@@ -73,7 +74,7 @@ bool DlgChangePassword::InitDialog(HWND hwnd)
 	HICON hIcon = LoadIcon(GetModuleHandle(NULL), MAKEINTRESOURCE(IDI_WINVNC));
 	SendMessage(hwnd, WM_SETICON, ICON_BIG, (LPARAM)hIcon);
 	SendMessage(hwnd, WM_SETICON, ICON_SMALL, (LPARAM)hIcon);
-	SetWindowText(hwnd, title);
+	SetWindowTextW(hwnd, ServerLabel(titleId).c_str());
 	SendMessage(GetDlgItem(DlgChangePasswordHwnd, IDC_PASSWORD_1), EM_SETLIMITTEXT, passwordSize, 0);
 	SendMessage(GetDlgItem(DlgChangePasswordHwnd, IDC_PASSWORD_2), EM_SETLIMITTEXT, passwordSize, 0);
 	SetDlgItemText(hwnd, IDC_PASSWORD_1, "~~~~~~~~");
@@ -89,12 +90,12 @@ void DlgChangePassword::onOK(HWND hwnd)
 	GetDlgItemText(hwnd, IDC_PASSWORD_1, (LPSTR)&passwd, 1024);
 	GetDlgItemText(hwnd, IDC_PASSWORD_2, (LPSTR)&passwd2, 1024);
 	if ((strlen(passwd) == 0 || strcmp(passwd, "~~~~~~~~") == 0) && settings->getAuthRequired() != false) {
-		helper::yesUVNCMessageBox(hInstResDLL, hwnd, "Password can not be empty.", "UltraVNC warning", MB_ICONWARNING);
+		helper::yesUVNCMessageBox(hInstResDLL, hwnd, ServerLabel(IDS_TW_PWD_EMPTY).data(), ServerLabel(IDS_WARNING_CAPTION).data(), MB_ICONWARNING);
 		SetFocus(GetDlgItem(hwnd, IDC_PASSWORD_1));
 		return;
 	}
 	if ((strcmp(passwd, passwd2) != 0 || strcmp(passwd, "~~~~~~~~") == 0)) {
-		helper::yesUVNCMessageBox(hInstResDLL, hwnd, "The verification passwords is not the same.", "UltraVNC warning", MB_ICONWARNING);
+		helper::yesUVNCMessageBox(hInstResDLL, hwnd, ServerLabel(IDS_TW_PWD_MISMATCH).data(), ServerLabel(IDS_WARNING_CAPTION).data(), MB_ICONWARNING);
 		SetFocus(GetDlgItem(hwnd, IDC_PASSWORD_2));
 		return;
 	}

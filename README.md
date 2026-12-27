@@ -1,8 +1,11 @@
-# UltraVNC 非官方・流浪翰自製加強版
+# UltraVNC 1.8.4.7-dev.1 非官方・流浪翰自製加強版
 
-這是 [UltraVNC](https://github.com/ultravnc/UltraVNC) 的臺灣繁體中文社群 fork，由流浪翰維護。本版以官方 feature/VeNCryptTLS 的 d3331123 為基底，含 #443 批次傳輸修正及 noVNC f8e2c5f。
+這是 [UltraVNC](https://github.com/ultravnc/UltraVNC) 的臺灣繁體中文社群 fork，由流浪翰維護。本版以官方 feature/VeNCryptTLS 的 082f771d 為基底，整合 #448 至 #453 的功能與修正，內含 noVNC 01886846。
 
 ## 內容
+
+- 可將同一資料夾的檔案或子資料夾拖進已連線的檢視器，送到遠端目前作用中的檔案總管資料夾。無法判斷目的地時，會開啟檔案傳輸視窗供你選擇。
+- 在「剪貼簿」選單勾選「Ctrl+V 直接傳送檔案」即可在本次連線貼上檔案。按一下右下角的進度視窗可查看詳細資料或取消。
 
 - Viewer 與 Server、連線及憑證警告、伺服器設定、權杖管理員及遠端工作階段選擇的繁中介面。
 - 繁中 WebViewer、中繼器管理頁面及命令列工具。
@@ -23,7 +26,7 @@ Set-Location UltraVNC
 
 將 `innounp.exe` 加入 PATH，或使用 `-InnoUnpacker` 指定完整路徑。Inno Setup 若安裝在其他目錄，以 `-InnoCompiler` 指定 `ISCC.exe`。也可用 `-Dependencies` 指向既有的 vcpkg `x64-windows-static` 目錄。安裝程式預設輸出至 `out/zh-tw/`。建置使用固定的上游 noVNC 子模組，再套用本分支的 noVNC 修正。 [安裝與建置原始碼](installer/zh-tw/)
 
-發布可供自動更新的開發版時，先更新 `installer/zh-tw/Update-Check.ps1` 的 `$installedTag`，例如 `v1.8.4.6-dev.3`。建置後以相同標籤建立 GitHub 預發行版本，並上傳原檔名的 x64 Inno Setup 安裝程式。更新器只選用較新的標籤及含 SHA-256 雜湊的完整套件。
+發布可供自動更新的開發版時，先更新 `installer/zh-tw/Update-Check.ps1` 的 `$installedTag`，例如 `v1.8.4.7-dev.1`。建置後以相同標籤建立 GitHub 預發行版本，並上傳原檔名的 x64 Inno Setup 安裝程式。更新器只選用較新的標籤及含 SHA-256 雜湊的完整套件。
 
 ## 授權
 

@@ -664,6 +664,7 @@ private:
 	omni_mutex	m_FileChunkBufferMutex;
 	omni_mutex	m_ZlibBufferMutex;
 	
+	void UpdateViewerCaption();
 	TCHAR *m_desktopName;
 	TCHAR *m_desktopName_viewonly;
 	TCHAR m_serverName[260];
@@ -774,6 +775,8 @@ private:
 //	int m_FTtimer;
 
 	int oldPointerX, oldPointerY, oldButtonMask;
+	std::atomic<bool> m_extendedMouseButtons{ false };
+	std::atomic<BYTE> m_extButtonMask{ 0 };
 	
 	unsigned int kbitsPerSecond;
 	unsigned int avg_kbitsPerSecond;

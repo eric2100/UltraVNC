@@ -12,6 +12,7 @@
 #ifdef SC_20
 	#include "ScSelect.h"
 	#include "resource.h"
+	#include "ServerLabel.h"
 	#include "common/win32_helpers.h"
 	#include "winvnc.h"
 	#pragma comment (lib, "comctl32")
@@ -158,7 +159,7 @@ namespace ScSelect {
 		int j = 0;
 		iSlected = SendMessageW(hList, LVM_GETNEXTITEM, -1, LVNI_FOCUSED);
 		if (iSlected == -1) {
-			helper::yesUVNCMessageBox(hInstResDLL, hWnd, "No Items in ListView", "Error", MB_ICONINFORMATION);
+			helper::yesUVNCMessageBox(hInstResDLL, hWnd, ServerLabel(IDS_TW_SC_PICK_1).data(), ServerLabel(IDS_ERROR_CAPTION).data(), MB_ICONINFORMATION);
 			return;
 		}
 
@@ -287,7 +288,7 @@ namespace ScSelect {
 				if (((LPNMHDR)lParam)->code == NM_CLICK) {
 					iSelect = SendMessageW(hList, LVM_GETNEXTITEM, -1, LVNI_FOCUSED);
 					if (iSelect == -1) {
-						helper::yesUVNCMessageBox(hInstResDLL, hWnd, "No VNC Server selected", "Error", MB_ICONINFORMATION);
+						helper::yesUVNCMessageBox(hInstResDLL, hWnd, ServerLabel(IDS_TW_SC_PICK_2).data(), ServerLabel(IDS_ERROR_CAPTION).data(), MB_ICONINFORMATION);
 						break;
 					}
 					char temp1[255] = { 0 };

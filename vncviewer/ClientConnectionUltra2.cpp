@@ -15,6 +15,8 @@
 #include "stdhdrs.h"
 #include "vncviewer.h"
 #include "ClientConnection.h"
+#include "res/resource.h"
+#include "ViewerText.h"
 #include "ViewerBounds.h"
 #ifdef _VCPKG
 #include <jpeglib.h>
@@ -79,7 +81,7 @@ void
 {
   if (srclen <= 0 || dst_size < 0 || w <= 0 || h <= 0 ||
       !ViewerBounds::pixels(w, h, m_remoteformat.bitsPerPixel / 8, dst_size))
-      throw ErrorException(L"Invalid JPEG buffer dimensions.");
+      throw ErrorException(ViewerText(IDS_TW_ERR_JPEG_DIM).c_str());
   struct jpeg_decompress_struct cinfo = {};
   auto destroy = [](jpeg_decompress_struct* p) { if (p->mem) jpeg_destroy_decompress(p); };
   std::unique_ptr<jpeg_decompress_struct, decltype(destroy)> cleanup(&cinfo, destroy);
@@ -157,7 +159,7 @@ void
 
   if (cinfo.out_color_space == JCS_RGB) {
     if (!ViewerBounds::pixels(w, h, pixelsize, 104857600))
-      throw ErrorException(L"JPEG temporary buffer exceeds size limit.");
+      throw ErrorException(ViewerText(IDS_TW_ERR_JPEG_BUF).c_str());
     temporary.resize(static_cast<size_t>(w) * h * pixelsize);
     dstBuf = temporary.data();
     dstBufIsTemp = true;
@@ -170,7 +172,7 @@ void
   jpeg_start_decompress(&cinfo);
   if (cinfo.output_width != (unsigned)w || cinfo.output_height != (unsigned)h ||
       cinfo.output_components != pixelsize) {
-      throw ErrorException(L"JPEG dimensions do not match update rectangle.");
+      throw ErrorException(ViewerText(IDS_TW_ERR_JPEG_DIFF).c_str());
   }
 
   while (cinfo.output_scanline < cinfo.output_height) {
@@ -182,13 +184,13 @@ void
   }
 
   if (jpegError)
-    throw ErrorException(L"Truncated JPEG rectangle.");
+    throw ErrorException(ViewerText(IDS_TW_ERR_JPEG_TRUNC).c_str());
   jpeg_finish_decompress(&cinfo);
   if (dstBufIsTemp) {
     const int bytesPerPixel = m_remoteformat.bitsPerPixel / 8;
     if (m_remoteformat.redMax == 0 || m_remoteformat.greenMax == 0 || m_remoteformat.blueMax == 0 ||
         m_remoteformat.redShift >= 32 || m_remoteformat.greenShift >= 32 || m_remoteformat.blueShift >= 32)
-      throw ErrorException(L"Invalid JPEG pixel format.");
+      throw ErrorException(ViewerText(IDS_TW_ERR_JPEG_PIXEL).c_str());
     for (size_t i = 0; i < static_cast<size_t>(w) * h; ++i) {
       CARD32 pixel = ((static_cast<CARD32>(dstBuf[i * 3]) * m_remoteformat.redMax / 255) << m_remoteformat.redShift) |
         ((static_cast<CARD32>(dstBuf[i * 3 + 1]) * m_remoteformat.greenMax / 255) << m_remoteformat.greenShift) |

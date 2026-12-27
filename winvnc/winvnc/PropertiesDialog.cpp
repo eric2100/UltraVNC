@@ -2058,11 +2058,11 @@ bool PropertiesDialog::onCommand( int command, HWND hwnd, int subcommand)
 			char language[16]{};
 			GetPrivateProfileStringA("admin", "Language", "en", language, sizeof(language), configFile);
 			wchar_t locale[LOCALE_NAME_MAX_LENGTH] = {};
-            MultiByteToWideChar(CP_ACP, 0, language, -1, locale, _countof(locale));
-            if (!_stricmp(language, "zhtw")) wcscpy_s(locale, L"zh-TW");
-            else if (!_stricmp(language, "zhcn")) wcscpy_s(locale, L"zh-CN");
-            const LANGID langId = LANGIDFROMLCID(LocaleNameToLCID(locale, 0));
-            showLocalizedUi(hwnd, langId);
+			MultiByteToWideChar(CP_ACP, 0, language, -1, locale, _countof(locale));
+			if (!_stricmp(language, "zhtw")) wcscpy_s(locale, L"zh-TW");
+			else if (!_stricmp(language, "zhcn")) wcscpy_s(locale, L"zh-CN");
+			const LANGID langId = LANGIDFROMLCID(LocaleNameToLCID(locale, 0));
+			showLocalizedUi(hwnd, langId);
 		}
 		else {
 			showUi(hwnd);
@@ -2248,8 +2248,8 @@ bool PropertiesDialog::onCommand( int command, HWND hwnd, int subcommand)
 		isRunningPw = true;
 		DlgChangePassword* dlgChangePassword = new DlgChangePassword();
 		if (dlgChangePassword->ShowDlg(NULL, (!settings->isPasswdSet()) 
-			? "UltraVNC Server - Set Password"
-			: "UltraVNC Server - Change Password", 8)) {
+			? IDS_TW_PWD_VNC_SET
+			: IDS_TW_PWD_VNC_CHANGE, 8)) {
 			char password[1024];
 			strcpy_s(password, dlgChangePassword->getPassword());
 			if (strlen(password) == 0) {
@@ -2274,9 +2274,9 @@ bool PropertiesDialog::onCommand( int command, HWND hwnd, int subcommand)
 			return true;
 		isRunningPwVo = true;
 		DlgChangePassword* dlgChangePassword = new DlgChangePassword();
-		if (dlgChangePassword->ShowDlg(NULL, (!settings->isPasswdSet()) 
-					? "UltraVNC Server - Set View-only Password"
-					: "UltraVNC Server - Change View-only Password", 8)) {
+		if (dlgChangePassword->ShowDlg(NULL, (!settings->isPasswdViewOnlySet()) 
+					? IDS_TW_PWD_VIEW_SET
+					: IDS_TW_PWD_VIEW_CHANGE, 8)) {
 			char password[1024];
 			strcpy_s(password, dlgChangePassword->getPassword());
 			if (strlen(password) == 0) {
@@ -2301,8 +2301,8 @@ bool PropertiesDialog::onCommand( int command, HWND hwnd, int subcommand)
 		isRunningPwaAdm = true;
 		DlgChangePassword* dlgChangePassword = new DlgChangePassword();
 		if (dlgChangePassword->ShowDlg(NULL, settings->isAdminPasswordSet() 
-					? "UltraVNC Server - Change Admin Password" 
-					: "UltraVNC Server - Set Admin Password", 128)) {
+					? IDS_TW_PWD_ADMIN_CHANGE 
+					: IDS_TW_PWD_ADMIN_SET, 128)) {
 			char password[1024];
 			strcpy_s(password, dlgChangePassword->getPassword());
 			settings->setAdminPasswordHash(password);

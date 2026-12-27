@@ -12,6 +12,8 @@
 #include "stdhdrs.h"
 #include "vncviewer.h"
 #include "ClientConnection.h"
+#include "res/resource.h"
+#include "ViewerText.h"
 #include "ViewerBounds.h"
 #include "Exception.h"
 
@@ -20,7 +22,7 @@ void ClientConnection::ReadCursorShape(rfbFramebufferUpdateRectHeader *pfburh) {
 	const int cursorWidth = pfburh->r.w;
 	const int cursorHeight = pfburh->r.h;
 	if (!ViewerBounds::pixels(cursorWidth, cursorHeight, sizeof(COLORREF), 104857600))
-		throw ErrorException(L"Cursor shape exceeds size limit.");
+		throw ErrorException(ViewerText(IDS_TW_ERR_CURSOR).c_str());
 	const int cursorPixels = cursorWidth * cursorHeight;
 	
 	vnclog.Print(6, _T("Receiving cursor shape update, cursor %dx%d\n"),

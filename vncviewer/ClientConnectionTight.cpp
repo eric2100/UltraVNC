@@ -12,6 +12,8 @@
 #include "stdhdrs.h"
 #include "vncviewer.h"
 #include "ClientConnection.h"
+#include "res/resource.h"
+#include "ViewerText.h"
 #include "Exception.h"
 #include "ViewerJpegSource.h"
 #include <memory>
@@ -36,7 +38,7 @@ void ClientConnection::ReadTightRect(rfbFramebufferUpdateRectHeader *pfburh, boo
       vnclog.Print(0, _T("Tight encoding: invalid rectangle %dx%d at (%d,%d), framebuffer %dx%d\n"),
                    pfburh->r.w, pfburh->r.h, pfburh->r.x, pfburh->r.y,
                    m_si.framebufferWidth, m_si.framebufferHeight);
-      throw WarningException(L"Invalid Tight rectangle received from server.");
+      throw WarningException(ViewerText(IDS_TW_ERR_TIGHT).c_str());
   }
 
   CARD8 comp_ctl;
@@ -88,7 +90,7 @@ void ClientConnection::ReadTightRect(rfbFramebufferUpdateRectHeader *pfburh, boo
 
   if (pfburh->r.w > sizeof(m_tightPrevRow) / (3 * sizeof(CARD16))) {
       vnclog.Print(0, _T("Tight encoding: rectangle width %d exceeds filter limit\n"), pfburh->r.w);
-      throw WarningException(L"Invalid Tight rectangle received from server.");
+      throw WarningException(ViewerText(IDS_TW_ERR_TIGHT).c_str());
   }
 
   /*

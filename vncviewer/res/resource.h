@@ -700,6 +700,14 @@
 #define IDS_N13                         50321
 #define IDS_N14                         50322
 #define IDS_VIEWER_PRODUCT_NAME         50420
+#define IDS_CERT_INVALID                   50421
+#define IDS_CERT_VIEW                      50422
+#define IDS_CERT_REMEMBER                  50423
+#define IDS_CERT_CONTINUE                  50424
+#define IDS_CERT_UNTRUSTED_ROOT            50425
+#define IDS_CERT_NAME_MISMATCH             50426
+#define IDS_CERT_EXPIRED                   50427
+#define IDS_CERT_UNKNOWN_ERROR             50428
 #define IDS_LANGUAGE_NAME               50323
 #define IDS_I4                          50324
 #define IDS_TAB_ENCODERS                50400
@@ -714,28 +722,35 @@
 #define IDS_L96                         50409
 #define IDS_L97                         50410
 #define IDS_L98                         50411
+#define IDS_FT_BATCH_RESULT 50460
 #define IDS_L99                         50412
 
-// Next default values for new objects
-// 
-#define IDS_CERT_INVALID                   50421
-#define IDS_CERT_VIEW                      50422
-#define IDS_CERT_REMEMBER                  50423
-#define IDS_CERT_CONTINUE                  50424
-#define IDS_CERT_UNTRUSTED_ROOT            50425
-#define IDS_CERT_NAME_MISMATCH             50426
-#define IDS_CERT_EXPIRED                   50427
-#define IDS_CERT_UNKNOWN_ERROR             50428
-
-#ifdef APSTUDIO_INVOKED
-#ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NO_MFC                     1
-#define _APS_NEXT_RESOURCE_VALUE        242
-#define _APS_NEXT_COMMAND_VALUE         50029
-#define _APS_NEXT_CONTROL_VALUE         2085
-#define _APS_NEXT_SYMED_VALUE           154
-#endif
-#endif
+#define IDS_VIEWER_KEY_WARNING 50462
+#define IDS_VIEWER_KEY_RISK 50463
+#define IDS_VIEWER_ENCRYPTION_READY 50464
+#define IDS_UPLOAD_ERROR 50465
+#define IDS_UPLOAD_STATUS 50466
+#define IDS_UPLOAD_COMPLETE 50467
+#define IDS_UPLOAD_LOCAL 50468
+#define IDS_UPLOAD_REMOTE 50469
+#define IDS_UPLOAD_MISSING 50470
+#define IDS_UPLOAD_DENIED 50471
+#define IDS_UPLOAD_ABORT 50472
+#define IDS_UPLOAD_FAILED 50473
+#define IDS_UPLOAD_SUCCESS 50474
+#define IDS_VIEWER_UNZIPPED 50475
+#define IDS_VIEWER_UNZIPPING 50476
+#define IDS_VIEWER_SECURE_FAILED 50477
+#define IDS_VIEWER_CLIP_LIMIT 50478
+#define IDS_VIEWER_CLIP_TITLE 50479
+#define IDS_VIEWER_REMOVED 50480
+#define IDS_VIEWER_NO_PASSWORD 50481
+#define IDS_VIEWER_VM_UNSUPPORTED 50483
+#define IDS_VIEWER_VM_TITLE 50484
+#define IDS_VIEWER_VM_OFF 50485
+#define IDS_VIEWER_VM_REBOOT 50486
+#define IDS_VIEWER_VM_RESET 50487
+#define IDS_VIEWER_UPGRADE 50496
 
 #define IDS_VIEWER_SYSMENU_TAKE_SNAPSHOT 50429
 #define IDS_VIEWER_SYSMENU_ENABLE_AUTOMATIC_SYNCHRONIZATION 50430
@@ -768,40 +783,111 @@
 #define IDS_VIEWER_SYSMENU_SAVE_AS 50457
 #define IDS_VIEWER_SYSMENU_CLEAR_SAVED_PASSWORD 50458
 #define IDS_VIEWER_SYSMENU_CLOSE_DAEMON 50459
-
-#define IDS_FT_BATCH_RESULT 50460
-#define IDS_VIEWER_AUTH_CANCELLED 50461
-#define IDS_VIEWER_KEY_WARNING 50462
-#define IDS_VIEWER_KEY_RISK 50463
-#define IDS_VIEWER_ENCRYPTION_READY 50464
-#define IDS_UPLOAD_ERROR 50465
-#define IDS_UPLOAD_STATUS 50466
-#define IDS_UPLOAD_COMPLETE 50467
-#define IDS_UPLOAD_LOCAL 50468
-#define IDS_UPLOAD_REMOTE 50469
-#define IDS_UPLOAD_MISSING 50470
-#define IDS_UPLOAD_DENIED 50471
-#define IDS_UPLOAD_ABORT 50472
-#define IDS_UPLOAD_FAILED 50473
-#define IDS_UPLOAD_SUCCESS 50474
-#define IDS_VIEWER_UNZIPPED 50475
-#define IDS_VIEWER_UNZIPPING 50476
-#define IDS_VIEWER_SECURE_FAILED 50477
-#define IDS_VIEWER_CLIP_LIMIT 50478
-#define IDS_VIEWER_CLIP_TITLE 50479
-#define IDS_VIEWER_REMOVED 50480
-#define IDS_VIEWER_NO_PASSWORD 50481
-#define IDS_VIEWER_SNAP_TITLE 50482
-#define IDS_VIEWER_VM_UNSUPPORTED 50483
-#define IDS_VIEWER_VM_TITLE 50484
-#define IDS_VIEWER_VM_OFF 50485
-#define IDS_VIEWER_VM_REBOOT 50486
-#define IDS_VIEWER_VM_RESET 50487
 #define ID_CLIPBOARD_PASTE_FILES 50992
 #define ID_CLIPBOARD_ENABLE_FILES 50993
+#define IDS_DROP_DENIED 50494
 #define IDS_PASTE_ENABLE 50488
 #define IDS_PASTE_NOW 50489
 #define IDS_PASTE_INVALID 50490
 #define IDS_PASTE_CHOOSE 50491
 #define IDS_PASTE_READY 50492
 #define IDS_PASTE_BUSY 50493
+#define IDS_QUICK_DETAILS 50495
+// Next default values for new objects
+// 
+#define IDS_TW_RETRY                               50501
+#define IDS_TW_RECONNECT                           50502
+#define IDS_TW_AUTH_ERASE                          50503
+#define IDS_TW_AUTH_TITLE                          50504
+#define IDS_TW_AUTH_NONE                           50505
+#define IDS_TW_AUTH_SCHEME                         50506
+#define IDS_TW_AUTH_REPLY                          50507
+#define IDS_TW_AUTH_UNSAFE                         50508
+#define IDS_TW_AUTH_REFUSED                        50509
+#define IDS_TW_AUTH_UNTRUSTED                      50510
+#define IDS_TW_AUTH_DECLINED                       50511
+#define IDS_TW_ENCRYPTION                          50512
+#define IDS_TW_TOOL_CLIP                           50513
+#define IDS_TW_CTRL_DOWN                           50514
+#define IDS_TW_CTRL_UP                             50515
+#define IDS_TW_ALT_DOWN                            50516
+#define IDS_TW_ALT_UP                              50517
+#define IDS_TW_CONN_INFO                           50518
+#define IDS_TW_PORT                                50519
+#define IDS_TW_CONN_TITLE                          50520
+#define IDS_TW_FT_PAYLOAD                          50521
+#define IDS_TW_FT_CAPS                             50522
+#define IDS_TW_FT_DIRECTORY                        50523
+#define IDS_TW_FT_ENTRY                            50524
+#define IDS_TW_FT_DRIVES                           50525
+#define IDS_TW_FT_DRIVE                            50526
+#define IDS_TW_FT_BAD_NAME                         50527
+#define IDS_TW_FT_CHECKSUM                         50528
+#define IDS_TW_FT_REJECT                           50529
+#define IDS_TW_FT_SELECTED                         50530
+#define IDS_TW_TIP_SCREEN                          50531
+#define IDS_TW_TIP_PHOTO                           50532
+#define IDS_TW_TIP_SWITCHMONITOR                   50533
+#define IDS_TW_TIP_CHAT                            50534
+#define IDS_TW_TIP_FT                              50535
+#define IDS_TW_SNAP_SCALE                          50536
+
+#define IDS_TW_FT_STATUS_WAIT                      50537
+#define IDS_TW_PROTO_READ_PLUGIN                   50538
+#define IDS_TW_PROTO_END                           50539
+#define IDS_TW_PROTO_READ                          50540
+#define IDS_TW_PROTO_INVALID_PLUGIN                50541
+#define IDS_TW_PROTO_INVALID                       50542
+#define IDS_TW_PROTO_PROXY_READ_PLUGIN             50543
+#define IDS_TW_PROTO_PROXY_READ                    50544
+#define IDS_TW_PROTO_PROXY_INVALID_PLUGIN          50545
+#define IDS_TW_PROTO_PROXY_INVALID                 50546
+#define IDS_TW_ERR_LAYER2                          50547
+#define IDS_TW_ERR_SECURE                          50548
+#define IDS_TW_ERR_NEXT_SCHEME                     50549
+#define IDS_TW_ERR_NEXT_REPLY                      50550
+#define IDS_TW_ERR_LAYER6                          50551
+#define IDS_TW_ERR_MSLOGON                         50552
+#define IDS_TW_ERR_KEYGEN                          50553
+#define IDS_TW_ERR_KEYEX                           50554
+#define IDS_TW_ERR_IDEA                            50555
+#define IDS_TW_ERR_BUFFER                          50556
+#define IDS_TW_ERR_FRAME                           50557
+#define IDS_TW_ERR_DIB                             50558
+#define IDS_TW_ERR_UPDATE                          50559
+#define IDS_TW_ERR_COMP                            50560
+#define IDS_TW_ERR_XZ                              50561
+#define IDS_TW_ERR_CLIP_LENGTH                     50562
+#define IDS_TW_ERR_CLIP_MESSAGE                    50563
+#define IDS_TW_ERR_READ                            50564
+#define IDS_TW_ERR_PAYLOAD                         50565
+#define IDS_TW_ERR_RESIZE                          50566
+#define IDS_TW_ERR_RECTBUF                         50567
+#define IDS_TW_ERR_PIXEL                           50568
+#define IDS_TW_ERR_CACHE                           50569
+#define IDS_TW_ERR_CURSOR                          50570
+#define IDS_TW_ERR_TIGHT                           50571
+#define IDS_TW_ERR_JPEG_DIM                        50572
+#define IDS_TW_ERR_JPEG_BUF                        50573
+#define IDS_TW_ERR_JPEG_DIFF                       50574
+#define IDS_TW_ERR_JPEG_TRUNC                      50575
+#define IDS_TW_ERR_JPEG_PIXEL                      50576
+#define IDS_TW_ERR_COMP_DATA                       50577
+#define IDS_TW_ERR_ZLIB_BUF                        50578
+#define IDS_TW_ERR_ZLIB_MEM                        50579
+#define IDS_TW_ERR_DH_PARAM                        50580
+#define IDS_TW_ERR_DH_GEN                          50581
+#define IDS_TW_ERR_DH_PUB                          50582
+#define IDS_TW_ERR_DH_AGREE                        50583
+#define IDS_TW_ERR_DH_DERIVE                       50584
+#define IDS_TW_ERR_DH_ENCRYPT                      50585
+
+#ifdef APSTUDIO_INVOKED
+#ifndef APSTUDIO_READONLY_SYMBOLS
+#define _APS_NO_MFC                     1
+#define _APS_NEXT_RESOURCE_VALUE        242
+#define _APS_NEXT_COMMAND_VALUE         50029
+#define _APS_NEXT_CONTROL_VALUE         2085
+#define _APS_NEXT_SYMED_VALUE           154
+#endif
+#endif

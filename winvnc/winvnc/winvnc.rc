@@ -1201,6 +1201,18 @@ END
 
 STRINGTABLE
 BEGIN
+    IDS_TW_PWD_VNC_SET                 "UltraVNC Server - Set Password"
+    IDS_TW_PWD_VNC_CHANGE              "UltraVNC Server - Change Password"
+    IDS_TW_PWD_VIEW_SET                "UltraVNC Server - Set View-only Password"
+    IDS_TW_PWD_VIEW_CHANGE             "UltraVNC Server - Change View-only Password"
+    IDS_TW_PWD_ADMIN_SET               "UltraVNC Server - Set Admin Password"
+    IDS_TW_PWD_ADMIN_CHANGE            "UltraVNC Server - Change Admin Password"
+    IDS_TW_PWD_EMPTY                   "Password cannot be empty."
+    IDS_TW_PWD_MISMATCH                "The passwords do not match."
+    IDS_TW_CONNECT_SUPPORT             "Connect to Technical Support"
+    IDS_TW_REPEATER                    "Repeater:"
+    IDS_TW_SC_PICK_1                   "No Items in ListView"
+    IDS_TW_SC_PICK_2                   "No VNC Server selected"
     IDS_WARNING_CAPTION     "Warning"
     IDS_ERROR_OS_NOT_SUPPORTED "Error OS not supported"
     IDS_UNSUPPORTED_OS_CAPTION "Unsupported OS"

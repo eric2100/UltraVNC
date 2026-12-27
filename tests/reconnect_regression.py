@@ -31,6 +31,7 @@ HARNESS = r'''
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
+#include <string>
 #include <tchar.h>
 #include "Exception.h"
 
@@ -39,6 +40,12 @@ int lastCounter = -1, sleeps = 0, closedSocket = -1;
 void require(bool ok, const char* name) {
     ++checks;
     if (!ok) { ++failures; std::printf("FAIL: %s\n", name); }
+}
+// The standalone harness does not link the viewer's language resources.
+constexpr int IDS_TW_RETRY = 1;
+std::wstring ViewerText(int id) {
+    require(id == IDS_TW_RETRY, "retry message id");
+    return L"Connection failed, retrying in %ds (%d attempt(s) left)";
 }
 Exception::Exception(const wchar_t* info, int error) : m_error_nr(error), m_info(_wcsdup(info)) {}
 Exception::~Exception() { std::free(m_info); }

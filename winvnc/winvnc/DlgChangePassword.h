@@ -16,12 +16,12 @@ class DlgChangePassword
 {
 private:
 	HWND DlgChangePasswordHwnd = NULL;
-	char title[1024]{};
+	UINT titleId = 0;
 	int passwordSize;
 	char passwd[1024];
 public:
 	DlgChangePassword();
-	int ShowDlg(HWND parentWindow, char* title, int passwordSize);
+	int ShowDlg(HWND parentWindow, UINT titleId, int passwordSize);
 	~DlgChangePassword();
 	bool InitDialog(HWND hwnd);
 	void onOK(HWND hwnd);

@@ -12,6 +12,8 @@
 // RSA-AES authentication and encryption
 
 #include "ClientConnection.h"
+#include "res/resource.h"
+#include "ViewerText.h"
 #include "Exception.h"
 #include "AuthDialog.h"
 #include <commctrl.h>
@@ -586,7 +588,7 @@ struct RSAKEX
 		tc.pszVerificationText = L"Don't ask anymore";
 		TaskDialogIndirect(&tc, &nButtonPressed, NULL, &bPersist);
 		if (nButtonPressed != IDOK)
-			throw CancelException(L"Authentication cancelled");
+			throw CancelException(ViewerText(IDS_L54).c_str());
 		if (bPersist)
 			conn.SaveFingerprint(hex);
 		return true;
@@ -763,7 +765,7 @@ struct RSAKEX
 			AuthDialog ad;
 			if (!ad.DoDialog((subtype == secTypeRA2UserPass) ? dtUserPassRSA  : dtPassRSA, host, port, hex, catchphrase))
 			{
-				throw CancelException(L"Authentication cancelled");
+				throw CancelException(ViewerText(IDS_L54).c_str());
 			}
 			if (subtype == secTypeRA2UserPass)
 				strcpy_s(cmdlnUser, 256, ad.m_user);
@@ -912,7 +914,7 @@ void ClientConnection::AuthAppleDH()
 	gen = Swap16IfLE(gen);
 	keySize = Swap16IfLE(keySize);
 	if (gen < 2 || keySize < 64 || keySize > 512) {
-		throw WarningException(L"AppleDH: invalid DH parameters from server");
+		throw WarningException(ViewerText(IDS_TW_ERR_DH_PARAM).c_str());
 	}
 	std::vector<BYTE> modulus(keySize), serverPub(keySize);
 	ReadExact((char*)modulus.data(), keySize);
@@ -960,7 +962,7 @@ void ClientConnection::AuthAppleDH()
 				blob.data(), (ULONG)blob.size(), 0);
 		if (st == 0) st = BCryptFinalizeKeyPair(hKey, 0);
 		if (st != 0) {
-			throw WarningException(L"AppleDH: DH key generation failed");
+			throw WarningException(ViewerText(IDS_TW_ERR_DH_GEN).c_str());
 		}
 	}
 
@@ -969,12 +971,12 @@ void ClientConnection::AuthAppleDH()
 	{
 		ULONG cb = 0;
 		if (BCryptExportKey(hKey, NULL, BCRYPT_DH_PUBLIC_BLOB, NULL, 0, &cb, 0) != 0) {
-			throw WarningException(L"AppleDH: DH public key export failed");
+			throw WarningException(ViewerText(IDS_TW_ERR_DH_PUB).c_str());
 		}
 		std::vector<BYTE> blob(cb);
 		if (BCryptExportKey(hKey, NULL, BCRYPT_DH_PUBLIC_BLOB, blob.data(), cb, &cb, 0) != 0
 			|| cb < keySize) {
-			throw WarningException(L"AppleDH: DH public key export failed");
+			throw WarningException(ViewerText(IDS_TW_ERR_DH_PUB).c_str());
 		}
 		clientPub.assign(blob.data() + cb - keySize, blob.data() + cb);
 	}
@@ -997,7 +999,7 @@ void ClientConnection::AuthAppleDH()
 			|| BCryptDeriveKey(hSecret, BCRYPT_KDF_RAW_SECRET, NULL,
 				secret.data(), keySize, &secretLen, 0) != 0
 			|| secretLen == 0 || secretLen > keySize) {
-			throw WarningException(L"AppleDH: DH key agreement failed");
+			throw WarningException(ViewerText(IDS_TW_ERR_DH_AGREE).c_str());
 		}
 		// CNG returns the raw DH secret little-endian with the high bytes
 		// truncated; convert to a keySize-byte big-endian value.
@@ -1016,7 +1018,7 @@ void ClientConnection::AuthAppleDH()
 		|| BCryptHashData(hHash, secret.data(), secretLen, 0) != 0
 		|| BCryptFinishHash(hHash, aesKey, sizeof(aesKey), 0) != 0) {
 		SecureZeroMemory(secret.data(), secret.size());
-		throw WarningException(L"AppleDH: MD5 key derivation failed");
+		throw WarningException(ViewerText(IDS_TW_ERR_DH_DERIVE).c_str());
 	}
 	SecureZeroMemory(secret.data(), secret.size());
 
@@ -1028,7 +1030,7 @@ void ClientConnection::AuthAppleDH()
 		AuthDialog ad;
 		ad.SetStatusWindow(m_hwndStatus, m_opts->m_ClassName);
 		if (!ad.DoDialog(dtUserPass, m_host, m_port)) {
-			throw CancelException(L"Authentication cancelled");
+			throw CancelException(ViewerText(IDS_L54).c_str());
 		}
 		strncpy_s(user, sizeof(user), ad.m_user, _TRUNCATE);
 		strncpy_s(passwd, sizeof(passwd), ad.m_passwd, _TRUNCATE);
@@ -1045,7 +1047,7 @@ void ClientConnection::AuthAppleDH()
 	if (!aes.Init(128, aesKey) || !aes.Encrypt(cred, sizeof(cred))) {
 		SecureZeroMemory(cred, sizeof(cred));
 		SecureZeroMemory(aesKey, sizeof(aesKey));
-		throw WarningException(L"AppleDH: credential encryption failed");
+		throw WarningException(ViewerText(IDS_TW_ERR_DH_ENCRYPT).c_str());
 	}
 	SecureZeroMemory(aesKey, sizeof(aesKey));
 

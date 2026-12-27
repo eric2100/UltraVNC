@@ -17,6 +17,8 @@
 #include "stdhdrs.h"
 #include "vncviewer.h"
 #include "ClientConnection.h"
+#include "res/resource.h"
+#include "ViewerText.h"
 #include "Exception.h"
 
 
@@ -106,7 +108,7 @@ void ClientConnection::ReadCacheZip(rfbFramebufferUpdateRectHeader *pfburh,HRGN 
 						  numCompBytes	// Src len
 						 );							    
 	if (nRet != 0 || numRawBytes < nNbCacheRects * sz_rfbRectangle)
-		throw ErrorException(L"Invalid compressed cache rectangle list.");
+		throw ErrorException(ViewerText(IDS_TW_ERR_CACHE).c_str());
 
 	// Read all the cache rects
 	rfbRectangle theRect;

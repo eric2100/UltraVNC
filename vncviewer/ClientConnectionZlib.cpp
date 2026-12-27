@@ -15,6 +15,8 @@
 #include "stdhdrs.h"
 #include "vncviewer.h"
 #include "ClientConnection.h"
+#include "res/resource.h"
+#include "ViewerText.h"
 #include "Exception.h"
 #ifdef _VCPKG
 #include <zlib.h>
@@ -46,7 +48,7 @@ void ClientConnection::ReadZlibRect(rfbFramebufferUpdateRectHeader *pfburh, bool
 	// Verify enough buffer space for screen update.
 	CheckZlibBufferSize(numRawBytes);
 	if (ultraVncZlib->decompress(numCompBytes, numRawBytes, (unsigned char *)m_netbuf, m_zlibbuf, zstd) != Z_OK || numRawBytes != 0)
-		throw ErrorException(L"Invalid compressed rectangle data.");
+		throw ErrorException(ViewerText(IDS_TW_ERR_COMP_DATA).c_str());
 
 	// No other threads can use bitmap DC
 	omni_mutex_lock l(m_bitmapdcMutex);	
@@ -76,7 +78,7 @@ void ClientConnection::CheckZlibBufferSize(int bufsize)
 	unsigned char *newbuf;
 
 	if (bufsize < 0 || bufsize > INT_MAX - 256)
-		throw ErrorException(L"Invalid zlib buffer size requested.");
+		throw ErrorException(ViewerText(IDS_TW_ERR_ZLIB_BUF).c_str());
 
 	if (m_zlibbufsize >= bufsize + 256) return;
 
@@ -86,7 +88,7 @@ void ClientConnection::CheckZlibBufferSize(int bufsize)
 	newbuf = (unsigned char *)new char[bufsize+256];
 	// Note: ZeroMemory removed - buffer will be overwritten by decompression
 	if (newbuf == NULL) {
-		throw ErrorException(L"Insufficient memory to allocate zlib buffer.");
+		throw ErrorException(ViewerText(IDS_TW_ERR_ZLIB_MEM).c_str());
 	}
 
 	// Only if we're successful...

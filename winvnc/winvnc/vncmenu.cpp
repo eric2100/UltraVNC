@@ -414,7 +414,7 @@ void vncMenu::addMenus()
 
 	const UINT closeLabelId = settings->RunningFromExternalService()
 		? IDS_TRAY_RESTART_SERVER : IDS_TRAY_SHUTDOWN_SERVER;
-	wchar_t closeLabel[64]{};
+	wchar_t closeLabel[128]{};
 	if (LoadStringW(hInstResDLL, closeLabelId, closeLabel, _countof(closeLabel)) ||
 		LoadStringW(hAppInstance, closeLabelId, closeLabel, _countof(closeLabel))) {
 		MENUITEMINFOW item{};

@@ -19,6 +19,7 @@
 #include "../common/Hyperlinks.h"
 #include "winvnc.h"
 #include "vncabout.h"
+#include "../../common/versionServerViewer.inc"
 extern char configFile[256];
 
 //	[v1.0.2-jp1 fix] Load resouce from dll
@@ -61,7 +62,7 @@ char* GetVersionFromResource(char* version)
                             DWORD dwSecondRight = HIWORD(dwFileVersionLS);
                             DWORD dwRightMost = LOWORD(dwFileVersionLS);
 
-                            sprintf(version, " %d.%d.%d.%d", dwLeftMost, dwSecondLeft, dwSecondRight, dwRightMost);
+                            sprintf(version, " %d.%d.%d.%d" APS_VIEWER_VERSION_SUFFIX, dwLeftMost, dwSecondLeft, dwSecondRight, dwRightMost);
                         }
                     }
 
