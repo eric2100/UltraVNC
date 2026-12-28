@@ -5329,6 +5329,11 @@ BOOL CALLBACK FileTransfer::FileTransferDlgProc(  HWND hWnd,  UINT uMsg,  WPARAM
 		return TRUE;
 	case WM_TIMER:
 		{
+			if (wParam == QuickTick) {
+				if (_this) _this->UpdateQuickPanel();
+				return TRUE;
+			}
+
 			// We have to wait for NetBuf flush
 			// !!!: Not necessary anymore - Pb solved on server side.
 			// DWORD lTime = timeGetTime();
