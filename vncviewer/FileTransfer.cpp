@@ -34,6 +34,9 @@
 #include "stdhdrs.h"
 #include "vncviewer.h"
 #include "FileTransfer.h"
+#include "ViewerText.h"
+#include "PrintJob.h"
+#include "ViewerText.h"
 #include "ViewerBounds.h"
 #include "Exception.h"
 #include "commctrl.h"
@@ -52,6 +55,7 @@
 #include "common/win32_helpers.h"
 #include "shlwapi.h"
 #include "UltraVNCHelperFunctions.h"
+#include "FileTransferControls.h"
 #include <limits>
 #include <algorithm>
 
@@ -341,6 +345,10 @@ FileTransfer::FileTransfer(VNCviewerApp *l_pApp, ClientConnection *pCC)
 	InitializeCriticalSection(&crit);
 	rfbFileHeaderRequested = false;
 	rfbFileTransferOfferRequested = false;
+	m_fPrintJob = false;
+	m_szPrintJobPartPathW[0] = L'\0';
+	m_nnPrintJobDeclaredSize = 0;
+	m_fPrintingJob = false;
 }
 
 //
@@ -351,6 +359,14 @@ FileTransfer::~FileTransfer()
 //	vnclog.Print(0, _T("nFileTransfer\n"));
 	KillFTTimer();
 	EnterCriticalSection(&crit);
+	for (const auto& path : m_printJobQueue)
+		DeletePrintJobFile(path.c_str());
+	m_printJobQueue.clear();
+	if (*m_szPrintJobPartPathW) {
+		if (m_hDestFile != INVALID_HANDLE_VALUE)
+			CloseHandle(m_hDestFile);
+		DeletePrintJobFile(m_szPrintJobPartPathW);
+	}
 	m_fFileCommandPending = false;
 	m_fFileTransferRunning = false;
 	m_FilesList.clear();
@@ -632,7 +648,7 @@ void FileTransfer::ProcessOneFileTransferMsg()
 		case rfbADirectory:
 			if (nDirZipRet == 1)
 			{
-				SetStatus(L"Folder unzipped.");
+				SetStatus(ViewerText(IDS_VIEWER_UNZIPPED).data());
 				nDirZipRet = 0;
 			}
 			// fall through
@@ -670,6 +686,12 @@ void FileTransfer::ProcessOneFileTransferMsg()
 			rfbFileHeaderRequested = false;
 			ReceiveFiles(Swap32IfLE(ft.size), Swap32IfLE(ft.length));
 		}
+		break;
+
+	// Server pushes an XPS document to be printed on a local printer.
+	// Same wire format as rfbFileHeader followed by rfbFilePacket/rfbEndOfFile.
+	case rfbFilePrintJob:
+		ReceivePrintJob(Swap32IfLE(ft.size), Swap32IfLE(ft.length));
 		break;
 
 	// In response to a rfbFileTransferOffer request
@@ -1109,7 +1131,7 @@ bool FileTransfer::OfferNextFile()
 		Sleep(1000);
 		//MessageBeep(-1);
 		if (!m_fAbort && nDirZipRet == 1)
-			SetStatus(L"Decompressing folder(s). Please wait...");
+			SetStatus(ViewerText(IDS_VIEWER_UNZIPPING).data());
 
 		// Unlock 
 		m_fFileCommandPending = false;
@@ -2648,10 +2670,13 @@ void FileTransfer::SetGlobalCount()
 //
 // Display current status and add it to the history combo box
 //
-void FileTransfer::SetStatus(LPWSTR szStatus)
+void FileTransfer::SetStatus(LPCWSTR szStatus)
 {
-	if (wcslen(szStatus) > (512 + 256 - 1))
-		szStatus[768] = L'\0';
+	wchar_t shortened[769];
+	if (wcsnlen(szStatus, _countof(shortened)) == _countof(shortened)) {
+		wcsncpy_s(shortened, szStatus, _TRUNCATE);
+		szStatus = shortened;
+	}
 
 	//	vnclog.Print(0, _T("SetStatus\n"));
 	// time_t lTime;
@@ -2666,21 +2691,7 @@ void FileTransfer::SetStatus(LPWSTR szStatus)
 	_strdate_s(dbuffer);
 	_strtime_s(tbuffer);
 	_snwprintf_s(szHist, 800, _TRUNCATE, L" > %hs %hs - %s", dbuffer, tbuffer/*ctime(&lTime)*/, szStatus);
-	{
-		COMBOBOXINFO cbi;
-		cbi.cbSize = sizeof cbi;
-
-		GetComboBoxInfo(GetDlgItem(hWnd, IDC_HISTORY_CB), &cbi);
-		HDC hdc = GetDC(cbi.hwndList);
-		RECT rc = {0, 0, 0, 0};
-        DrawTextW(hdc, szHist, -1, &rc, DT_CALCRECT|DT_SINGLELINE);
-        ReleaseDC(cbi.hwndList, hdc);
-        int dx = rc.right - rc.left;
-        m_maxHistExtent = maximum(m_maxHistExtent, dx);
-        SendDlgItemMessage(hWnd, IDC_HISTORY_CB, CB_SETHORIZONTALEXTENT, m_maxHistExtent, 0L);
-    }
-	LRESULT Index = SendMessageW(GetDlgItem(hWnd, IDC_HISTORY_CB), CB_ADDSTRING, 0, (LPARAM)szHist); 
-	SendMessageW(GetDlgItem(hWnd, IDC_HISTORY_CB), CB_SETCURSEL, (WPARAM)Index, (LPARAM)0);		
+	FileTransferControls::AppendHistory(GetDlgItem(hWnd, IDC_HISTORY_CB), szHist, m_maxHistExtent);
 }
 
 
@@ -3051,7 +3062,7 @@ bool FileTransfer::ReceiveFileChunk(UINT nLen, int nSize)
 	static DWORD s_debugLastReport = 0;
 	static __int64 s_debugLastBytes = 0;
 
-	if (m_fFileDownloadError)
+	if (m_fFileDownloadError && !m_fPrintJob)
 	{
 #if DEBUG_FT
 			OutputDebugStringW(L"  ReceiveFileChunk: m_fFileDownloadError=TRUE, calling FinishFileReception\n");
@@ -3077,11 +3088,19 @@ bool FileTransfer::ReceiveFileChunk(UINT nLen, int nSize)
 	bool fAlreadyHere = (nSize == 2);
 	m_fPacketCompressed = true; // sf@2005 - This missing line was causing RC19 file reception bug...
 
-	if (nLen > m_pCC->m_filechunkbufsize) return false;
+	if (nLen > m_pCC->m_filechunkbufsize) {
+		if (m_fPrintJob)
+			throw ErrorException(L"Invalid print job packet length.");
+		return false;
+	}
 
 	// sf@2004 - Delta Transfer - Empty packet
 	if (fAlreadyHere) 
 	{
+		if (m_fPrintJob) {
+			m_fFileDownloadError = true;
+			return false;
+		}
 		DWORD dwPtr = SetFilePointer(m_hDestFile, nLen, NULL, FILE_CURRENT); 
 		if (dwPtr == 0xFFFFFFFF)
 			fRes = false;
@@ -3090,10 +3109,15 @@ bool FileTransfer::ReceiveFileChunk(UINT nLen, int nSize)
 	{
 		m_pCC->ReadExact((char *)m_pCC->m_filechunkbuf, nLen);
 
+		if (m_fPrintJob && (m_fFileDownloadError || (nSize != 0 && nSize != 1))) {
+			m_fFileDownloadError = true;
+			return false;
+		}
+
 		if (nSize == 0) 
 			m_fPacketCompressed = false;
 		
-		unsigned int nRawBytes = m_nBlockSize + 1024;
+		unsigned int nRawBytes = (m_fPrintJob ? sz_rfbBlockSize : m_nBlockSize) + 1024;
 
 		if (m_fPacketCompressed)
 		{
@@ -3114,11 +3138,20 @@ bool FileTransfer::ReceiveFileChunk(UINT nLen, int nSize)
 			Sleep(5);
 		}
 
+		const DWORD bytesToWrite = m_fPacketCompressed ? nRawBytes : nLen;
+		if (m_fPrintJob && (m_fFileDownloadError ||
+			static_cast<unsigned long long>(m_dwTotalNbBytesWritten) + bytesToWrite > m_nnPrintJobDeclaredSize)) {
+			m_fFileDownloadError = true;
+			return false;
+		}
+
 		fRes = WriteFile(m_hDestFile,
 							m_fPacketCompressed ? m_pCC->m_filezipbuf : m_pCC->m_filechunkbuf,
-							m_fPacketCompressed ? nRawBytes : nLen,
+							bytesToWrite,
 							&m_dwNbBytesWritten,
 							NULL);
+		if (m_fPrintJob && m_dwNbBytesWritten != bytesToWrite)
+			fRes = false;
 	}
 
 	if (!fRes)
@@ -3130,6 +3163,8 @@ bool FileTransfer::ReceiveFileChunk(UINT nLen, int nSize)
 	m_dwTotalNbBytesWritten += (fAlreadyHere ? nLen : m_dwNbBytesWritten);
 	m_dwTotalNbBytesNotReallyWritten += (fAlreadyHere ? nLen : 0);
 	m_dwNbReceivedPackets++;
+	if (m_fPrintJob)
+		return !m_fFileDownloadError;
 
 	// Refresh of the progress bar
 	SetGauge(hWnd, m_dwTotalNbBytesWritten);
@@ -3196,6 +3231,8 @@ bool FileTransfer::ReceiveFileChunk(UINT nLen, int nSize)
 bool FileTransfer::FinishFileReception()
 {
 //	vnclog.Print(0, _T("FinishFileReception\n"));
+	if (m_fPrintJob)
+		return FinishPrintJobReception();
 	if (!m_fFileDownloadRunning) return false;
 
 #if DEBUG_FT
@@ -3295,6 +3332,172 @@ bool FileTransfer::FinishFileReception()
 	if (!m_fFileDownloadError && !m_fAbort) ++m_batchCompleted;
 	RequestNextFile();
 	return true;
+}
+
+
+//
+// Receive a print job pushed by the server (rfbFilePrintJob).
+// Wire format mirrors rfbFileHeader: file name, then CARD32 sizeH.
+//
+bool FileTransfer::ReceivePrintJob(unsigned long lSize, UINT nLen)
+{
+	if (nLen > (MAX_PATH * 4 - 1) * 4)
+		throw ErrorException(L"Invalid print job name length.");
+
+	std::unique_ptr<char[]> szRemoteFileName(new char[nLen + 1]);
+	m_pCC->ReadExact(szRemoteFileName.get(), nLen);
+	szRemoteFileName[nLen] = '\0';
+
+	CARD32 sizeHtmp;
+	m_pCC->ReadExact((char*)&sizeHtmp, sizeof(CARD32));
+	const CARD32 sizeH = Swap32IfLE(sizeHtmp);
+
+	rfbFileTransferMsg ft = {};
+	ft.type = rfbFileTransfer;
+	ft.contentType = rfbFilePrintJob;
+	ft.size = Swap32IfLE(-1); // declined by default; set to lSize when accepted
+	ft.length = 0;
+
+	auto decline = [&]() {
+		m_pCC->WriteExact((char*)&ft, sz_rfbFileTransferMsg, rfbFileTransfer);
+		return false;
+	};
+
+	if (m_fFileDownloadRunning || m_fFileUploadRunning || m_fDirectoryReceptionRunning ||
+		rfbFileHeaderRequested || rfbFileTransferOfferRequested)
+		return decline();
+
+	const unsigned long long totalSize = (static_cast<unsigned long long>(sizeH) << 32) | lSize;
+	if (!IsValidPrintJobSize(totalSize))
+		return decline();
+
+	WCHAR baseNameW[MAX_PATH];
+	if (memchr(szRemoteFileName.get(), '\0', nLen) ||
+		!ValidatePrintJobNameW(szRemoteFileName.get(), baseNameW, _countof(baseNameW)))
+		return decline();
+
+	// Each queued job owns its own directory, even if remote filenames match.
+	WCHAR szDirW[MAX_PATH * 4];
+	const DWORD dirCapacity = _countof(szDirW) - _countof(L"UltraVNCPrint");
+	DWORD nTmp = GetTempPathW(dirCapacity, szDirW);
+	if (!nTmp || nTmp >= dirCapacity)
+		return decline();
+	wcscat_s(szDirW, L"UltraVNCPrint");
+	if (!CreateDirectoryW(szDirW, NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
+		return decline();
+
+	ULARGE_INTEGER freeBytes;
+	if (!GetDiskFreeSpaceExW(szDirW, &freeBytes, NULL, NULL) || freeBytes.QuadPart < totalSize)
+		return decline();
+
+	GUID id;
+	WCHAR jobId[40];
+	if (FAILED(CoCreateGuid(&id)) || !StringFromGUID2(id, jobId, _countof(jobId)))
+		return decline();
+	const bool extended = wcsncmp(szDirW, L"\\\\?\\", 4) == 0;
+	const bool unc = !extended && wcsncmp(szDirW, L"\\\\", 2) == 0;
+	const WCHAR* prefix = extended ? L"" : unc ? L"\\\\?\\UNC\\" : L"\\\\?\\";
+	WCHAR szJobDirW[MAX_PATH * 4], partPathW[MAX_PATH * 4];
+	if (_snwprintf_s(szJobDirW, _countof(szJobDirW), _TRUNCATE, L"%s%s\\%s",
+		prefix, szDirW + (unc ? 2 : 0), jobId) < 0 ||
+		_snwprintf_s(partPathW, _countof(partPathW), _TRUNCATE, L"%s\\%s.part", szJobDirW, baseNameW) < 0)
+		return decline();
+
+	m_pCC->CheckFileChunkBufferSize(sz_rfbBlockSize + 1024);
+	if (!CreateDirectoryW(szJobDirW, NULL))
+		return decline();
+	m_hDestFile = CreateFileW(partPathW, GENERIC_WRITE, 0, NULL, CREATE_NEW,
+		FILE_ATTRIBUTE_NORMAL, NULL);
+	if (m_hDestFile == INVALID_HANDLE_VALUE) {
+		RemoveDirectoryW(szJobDirW);
+		return decline();
+	}
+
+	wcscpy_s(m_szPrintJobPartPathW, partPathW);
+	m_nnPrintJobDeclaredSize = totalSize;
+	m_dwNbReceivedPackets = 0;
+	m_dwNbBytesWritten = 0;
+	m_dwTotalNbBytesWritten = 0;
+	m_dwTotalNbBytesNotReallyWritten = 0;
+	m_nPacketCount = 0;
+	m_fPacketCompressed = true;
+	m_fFileDownloadError = false;
+	m_fFileDownloadRunning = true;
+	m_fPrintJob = true;
+	m_dwStartTick = GetTickCount();
+
+	ft.size = Swap32IfLE(lSize);
+	m_pCC->WriteExact((char*)&ft, sz_rfbFileTransferMsg, rfbFileTransfer);
+	return true;
+}
+
+//
+// End of a print job transfer: hand the file to the UI thread for printing.
+//
+bool FileTransfer::FinishPrintJobReception()
+{
+	if (!m_fFileDownloadRunning) return false;
+	m_fFileDownloadRunning = false;
+	m_fPrintJob = false;
+	m_pCC->SetRecvTimeout(0);
+	const bool complete = !m_fFileDownloadError &&
+		static_cast<unsigned long long>(m_dwTotalNbBytesWritten) == m_nnPrintJobDeclaredSize &&
+		FlushFileBuffers(m_hDestFile);
+	CloseHandle(m_hDestFile);
+	m_hDestFile = INVALID_HANDLE_VALUE;
+
+	WCHAR szFinalW[MAX_PATH * 4];
+	wcscpy_s(szFinalW, m_szPrintJobPartPathW);
+	if (!complete || !StripPartSuffixW(szFinalW) || !MoveFileW(m_szPrintJobPartPathW, szFinalW))
+	{
+		DeletePrintJobFile(m_szPrintJobPartPathW);
+		m_szPrintJobPartPathW[0] = L'\0';
+		m_nnPrintJobDeclaredSize = 0;
+		return false;
+	}
+	m_szPrintJobPartPathW[0] = L'\0';
+	m_nnPrintJobDeclaredSize = 0;
+
+	EnterCriticalSection(&crit);
+	bool posted = false;
+	try {
+		m_printJobQueue.emplace_back(szFinalW);
+		posted = PostMessage(m_pCC->m_hwndMain, PrintJobReceivedMessage, 0, 0) != FALSE;
+		if (!posted)
+			m_printJobQueue.pop_back();
+	} catch (...) {
+		LeaveCriticalSection(&crit);
+		DeletePrintJobFile(szFinalW);
+		throw;
+	}
+	LeaveCriticalSection(&crit);
+	if (!posted)
+		DeletePrintJobFile(szFinalW);
+	return posted;
+}
+
+//
+// Runs on the UI thread: prompt and print the received XPS document.
+//
+void FileTransfer::PrintPendingJob()
+{
+	EnterCriticalSection(&crit);
+	if (m_fPrintingJob || m_printJobQueue.empty()) {
+		LeaveCriticalSection(&crit);
+		return;
+	}
+	std::wstring path = std::move(m_printJobQueue.front());
+	m_printJobQueue.pop_front();
+	m_fPrintingJob = true;
+	LeaveCriticalSection(&crit);
+
+	PrintJobDocument(m_pCC->m_hwndMain, path.c_str());
+
+	EnterCriticalSection(&crit);
+	m_fPrintingJob = false;
+	if (!m_printJobQueue.empty())
+		PostMessage(m_pCC->m_hwndMain, PrintJobReceivedMessage, 0, 0);
+	LeaveCriticalSection(&crit);
 }
 
 
@@ -4800,7 +5003,7 @@ void FileTransfer::PreparePaste(HWND dialog)
 		ListView_SetItemState(list, -1, 0, LVIS_SELECTED);
 		SetStatus(FilePaste::Label(m_hInstResDLL, IDS_PASTE_INVALID, L"Copy the items again.").data());
 	};
-	if (copied.sequence != GetClipboardSequenceNumber() || m_pCC->m_opts->m_ViewOnly ||
+	if (!copied.current() || m_pCC->m_opts->m_ViewOnly ||
 		m_pCC->m_opts->m_DisableClipboard) return failed();
 	const auto drive = GetDriveTypeW(copied.parent.substr(0, 3).c_str());
 	if (drive != DRIVE_FIXED && drive != DRIVE_REMOVABLE) return failed();
@@ -4813,7 +5016,7 @@ void FileTransfer::PreparePaste(HWND dialog)
 	if (!IsWindow(dialog)) return;
 	wchar_t current[MAX_PATH] = {};
 	GetDlgItemTextW(dialog, IDC_CURR_LOCAL, current, MAX_PATH);
-	if (copied.parent != current || copied.sequence != GetClipboardSequenceNumber()) return failed();
+	if (copied.parent != current || !copied.current()) return failed();
 	ListView_SetItemState(list, -1, 0, LVIS_SELECTED);
 	std::vector<int> matches;
 	const int count = ListView_GetItemCount(list);
@@ -4829,7 +5032,7 @@ void FileTransfer::PreparePaste(HWND dialog)
 		if (attr == INVALID_FILE_ATTRIBUTES || (attr & FILE_ATTRIBUTE_REPARSE_POINT)) return failed();
 		matches.push_back(i);
 	}
-	if (matches.size() != copied.names.size() || copied.sequence != GetClipboardSequenceNumber()) return failed();
+	if (matches.size() != copied.names.size() || !copied.current()) return failed();
 	for (int i : matches) ListView_SetItemState(list, i, LVIS_SELECTED, LVIS_SELECTED);
 	ListView_EnsureVisible(list, matches.front(), FALSE);
 	CheckButtonState(dialog);
@@ -4869,9 +5072,9 @@ bool FileTransfer::CanPasteDirectly(HWND dialog)
 	FilePaste::Selection expected;
 	std::swap(expected, directPaste);
 	if (!(m_remoteFTCapabilities.load() & rfbFTCapExplorerTarget) ||
-		expected.names.empty() || pasteTargetPending || !expected.sequence || !pasteShortcut || !m_fFTAllowed || m_fFileCommandPending ||
+		expected.names.empty() || pasteTargetPending || (!expected.dropped && !pasteShortcut) || !m_fFTAllowed || m_fFileCommandPending ||
 		!m_pCC->m_running || m_pCC->m_opts->m_DisableClipboard || m_pCC->m_opts->m_ViewOnly ||
-		expected.sequence != GetClipboardSequenceNumber() || expected.sequence == ignoreSequence)
+		!expected.current() || (!expected.dropped && expected.sequence == ignoreSequence))
 		return false;
 	wchar_t source[MAX_PATH] = {}, dest[MAX_PATH] = {};
 	GetDlgItemTextW(dialog, IDC_CURR_LOCAL, source, MAX_PATH);
@@ -4894,7 +5097,7 @@ bool FileTransfer::CanPasteDirectly(HWND dialog)
 		DWORD attributes = GetFileAttributesW((expected.parent + name).c_str());
 		if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_REPARSE_POINT)) return false;
 	}
-	return expected.names.empty() && expected.sequence == GetClipboardSequenceNumber();
+	return expected.names.empty() && expected.current();
 }
 
 void FileTransfer::BeginQuickTransfer()
@@ -5128,6 +5331,11 @@ BOOL CALLBACK FileTransfer::FileTransferDlgProc(  HWND hWnd,  UINT uMsg,  WPARAM
 		return TRUE;
 	case WM_TIMER:
 		{
+			if (wParam == QuickTick) {
+				if (_this) _this->UpdateQuickPanel();
+				return TRUE;
+			}
+
 			// We have to wait for NetBuf flush
 			// !!!: Not necessary anymore - Pb solved on server side.
 			// DWORD lTime = timeGetTime();
@@ -5234,6 +5442,8 @@ BOOL CALLBACK FileTransfer::FileTransferDlgProc(  HWND hWnd,  UINT uMsg,  WPARAM
 			l_this->InitListViewImagesList(GetDlgItem(hWnd, IDC_LOCAL_FILELIST));
 			l_this->InitListViewImagesList(GetDlgItem(hWnd, IDC_REMOTE_FILELIST));
 			
+			// The history control is new each time this dialog opens.
+			l_this->m_maxHistExtent = 0;
 			// Create the status bar
 			HWND hStatusBar = CreateStatusWindowW(WS_VISIBLE|WS_CHILD, sz_H36, hWnd, IDC_STATUS);
 
@@ -5334,8 +5544,9 @@ BOOL CALLBACK FileTransfer::FileTransferDlgProc(  HWND hWnd,  UINT uMsg,  WPARAM
 			if (GetFileAttributesW(szLocalPath) == INVALID_FILE_ATTRIBUTES)
 			{
 				WCHAR szError[512];
-				_snwprintf_s(szError, 512, _TRUNCATE, L"Local file not found:\n%s", szLocalPath);
-				MessageBoxW(hWnd, szError, L"Upload Error", MB_OK | MB_ICONERROR);
+				_snwprintf_s(szError, 512, _TRUNCATE, ViewerText(IDS_UPLOAD_MISSING).c_str(), szLocalPath);
+				MessageBoxW(hWnd, szError,
+					ViewerText(IDS_UPLOAD_ERROR).c_str(), MB_OK | MB_ICONERROR);
 				g_fHeadlessUpload = false;
 				EndDialog(hWnd, FALSE);
 				PostQuitMessage(1);
@@ -5455,8 +5666,6 @@ BOOL CALLBACK FileTransfer::FileTransferDlgProc(  HWND hWnd,  UINT uMsg,  WPARAM
 			OutputDebugStringW(L"IDC_UPLOAD_B: handler entered\n");
 			if (_this->m_fFileCommandPending) { OutputDebugStringW(L"IDC_UPLOAD_B: FileCommandPending, breaking\n"); break;}
 
-			int nSelected = -1;
-			int nCount = 0;
 			HWND hWndLocalList = GetDlgItem(hWnd, IDC_LOCAL_FILELIST);
 			HWND hWndRemoteList = GetDlgItem(hWnd, IDC_REMOTE_FILELIST);
 
@@ -5475,13 +5684,11 @@ BOOL CALLBACK FileTransfer::FileTransferDlgProc(  HWND hWnd,  UINT uMsg,  WPARAM
 
 			// Get all selected files, check if they already exist on remote side
 			_this->m_FilesList.clear();
-			nCount = ListView_GetItemCount(hWndLocalList);
-			{WCHAR dbg[256]; _snwprintf_s(dbg,256,_TRUNCATE,L"IDC_UPLOAD_B: nCount=%d\n",nCount); OutputDebugStringW(dbg);}
 			_this->m_nConfirmAnswer = CONFIRM_YES;
 			int nSelCount = 0;
-			for (nSelected = 0; nSelected < nCount; nSelected++)
 			{
-				if(ListView_GetItemState(hWndLocalList, nSelected, LVIS_SELECTED) & LVIS_SELECTED)
+				const FileTransferControls::SelectedRows rows(hWndLocalList);
+				for (int nSelected = rows.next(-1); nSelected >= 0; nSelected = rows.next(nSelected))
 				{
 					nSelCount++;
 					// Get Unicode filename from lParam
@@ -5493,7 +5700,6 @@ BOOL CALLBACK FileTransfer::FileTransferDlgProc(  HWND hWnd,  UINT uMsg,  WPARAM
 					std::wstring* pNameW = reinterpret_cast<std::wstring*>(ItemW.lParam & ~(LPARAM)FT_LPARAM_UNREADABLE);
 					if (!pNameW) { OutputDebugStringW(L"IDC_UPLOAD_B: pNameW is NULL, skipping\n"); continue; }
 					const WCHAR* szSelW = pNameW->c_str();
-					{WCHAR dbg[256]; _snwprintf_s(dbg,256,_TRUNCATE,L"IDC_UPLOAD_B: selected item %d=[%s]\n",nSelected,szSelW); OutputDebugStringW(dbg);}
 
 					// Display text is "[ name ]" for folders (lParam holds the raw name)
 					WCHAR szDispW[MAX_PATH + 8] = { 0 };
@@ -5590,8 +5796,6 @@ BOOL CALLBACK FileTransfer::FileTransferDlgProc(  HWND hWnd,  UINT uMsg,  WPARAM
 			{
 			if (_this->m_fFileCommandPending) break;
 			{
-			int nSelected = -1;
-			int nCount = 0;
 			HWND hWndLocalList = GetDlgItem(hWnd, IDC_LOCAL_FILELIST);
 			HWND hWndRemoteList = GetDlgItem(hWnd, IDC_REMOTE_FILELIST);
 
@@ -5609,11 +5813,10 @@ BOOL CALLBACK FileTransfer::FileTransferDlgProc(  HWND hWnd,  UINT uMsg,  WPARAM
 
 			// Get all selected files, check if they already exist on local side
 			_this->m_FilesList.clear();
-			nCount = ListView_GetItemCount(hWndRemoteList);
 			_this->m_nConfirmAnswer = CONFIRM_YES;
-			for (nSelected = 0; nSelected < nCount; nSelected++)
 			{
-				if(ListView_GetItemState(hWndRemoteList, nSelected, LVIS_SELECTED) & LVIS_SELECTED)
+				const FileTransferControls::SelectedRows rows(hWndRemoteList);
+				for (int nSelected = rows.next(-1); nSelected >= 0; nSelected = rows.next(nSelected))
 				{
 					// Get Unicode filename from lParam
 					LVITEMW ItemW;
@@ -6739,12 +6942,14 @@ void FileTransfer::DoUploadFile(LPCWSTR szLocalPath, LPCWSTR szRemotePath)
 
 	if (!szLocalPath || szLocalPath[0] == L'\0') {
 		g_fHeadlessUpload = false;
-		MessageBoxW(NULL, L"Local path is empty", L"Upload Error", MB_OK | MB_ICONERROR);
+		MessageBoxW(NULL, ViewerText(IDS_UPLOAD_LOCAL).c_str(),
+			ViewerText(IDS_UPLOAD_ERROR).c_str(), MB_OK | MB_ICONERROR);
 		return;
 	}
 	if (!szRemotePath || szRemotePath[0] == L'\0') {
 		g_fHeadlessUpload = false;
-		MessageBoxW(NULL, L"Remote path is empty", L"Upload Error", MB_OK | MB_ICONERROR);
+		MessageBoxW(NULL, ViewerText(IDS_UPLOAD_REMOTE).c_str(),
+			ViewerText(IDS_UPLOAD_ERROR).c_str(), MB_OK | MB_ICONERROR);
 		return;
 	}
 
@@ -6752,8 +6957,9 @@ void FileTransfer::DoUploadFile(LPCWSTR szLocalPath, LPCWSTR szRemotePath)
 	if (GetFileAttributesW(szLocalPath) == INVALID_FILE_ATTRIBUTES) {
 		g_fHeadlessUpload = false;
 		WCHAR msg[512];
-		_snwprintf_s(msg, 512, _TRUNCATE, L"Local file not found:\n%s", szLocalPath);
-		MessageBoxW(NULL, msg, L"Upload Error", MB_OK | MB_ICONERROR);
+		_snwprintf_s(msg, 512, _TRUNCATE, ViewerText(IDS_UPLOAD_MISSING).c_str(), szLocalPath);
+		MessageBoxW(NULL, msg,
+			ViewerText(IDS_UPLOAD_ERROR).c_str(), MB_OK | MB_ICONERROR);
 		return;
 	}
 
@@ -6780,7 +6986,8 @@ void FileTransfer::DoUploadFile(LPCWSTR szLocalPath, LPCWSTR szRemotePath)
 
 		if (!m_fFTAllowed) {
 			g_fHeadlessUpload = false;
-			MessageBoxW(NULL, L"File transfer permission not granted by server.\nTimeout after 10 seconds.", L"Upload Error", MB_OK | MB_ICONERROR);
+			MessageBoxW(NULL, ViewerText(IDS_UPLOAD_DENIED).c_str(),
+				ViewerText(IDS_UPLOAD_ERROR).c_str(), MB_OK | MB_ICONERROR);
 			return;
 		}
 	}
@@ -6845,13 +7052,16 @@ void FileTransfer::DoUploadFile(LPCWSTR szLocalPath, LPCWSTR szRemotePath)
 
 	// Show completion status
 	if (m_fAbort) {
-		MessageBoxW(NULL, L"Upload was aborted.", L"Upload Status", MB_OK | MB_ICONWARNING);
+		MessageBoxW(NULL, ViewerText(IDS_UPLOAD_ABORT).c_str(),
+			ViewerText(IDS_UPLOAD_STATUS).c_str(), MB_OK | MB_ICONWARNING);
 	} else if (m_fFileUploadError) {
-		MessageBoxW(NULL, L"Upload failed with errors.", L"Upload Status", MB_OK | MB_ICONERROR);
+		MessageBoxW(NULL, ViewerText(IDS_UPLOAD_FAILED).c_str(),
+			ViewerText(IDS_UPLOAD_STATUS).c_str(), MB_OK | MB_ICONERROR);
 	} else {
 		WCHAR msg[512];
-		_snwprintf_s(msg, 512, _TRUNCATE, L"Upload completed successfully!\n\nLocal: %s\nRemote: %s", szLocalPath, szRemotePath);
-		MessageBoxW(NULL, msg, L"Upload Complete", MB_OK | MB_ICONINFORMATION);
+		_snwprintf_s(msg, 512, _TRUNCATE, ViewerText(IDS_UPLOAD_SUCCESS).c_str(), szLocalPath, szRemotePath);
+		MessageBoxW(NULL, msg,
+			ViewerText(IDS_UPLOAD_COMPLETE).c_str(), MB_OK | MB_ICONINFORMATION);
 	}
 	// Caller will disconnect
 }

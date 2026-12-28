@@ -21,6 +21,7 @@
 
 #include "ClientConnection.h"
 #include "ViewerBounds.h"
+#include "ViewerText.h"
 #include "SessionDialog.h"
 #include "AuthDialog.h"
 #include "CredentialManager.h"
@@ -34,6 +35,7 @@ extern "C" {
 
 #include <thread>
 #include <memory>
+#include <new>
 
 #include <rdr/FdInStream.h>
 #include <rdr/ZlibInStream.h>
@@ -86,6 +88,7 @@ extern HINSTANCE m_hInstResDLL;
 
 
 const UINT FileTransferSendPacketMessage = RegisterWindowMessage(_T("UltraVNC.Viewer.FileTransferSendPacketMessage"));
+const UINT PrintJobReceivedMessage = RegisterWindowMessage(_T("UltraVNC.Viewer.PrintJobReceived"));
 extern bool g_passwordfailed;
 const UINT RebuildToolbarMessage = RegisterWindowMessage(_T("UltraVNC.Viewer.RebuildToolbar"));
 extern bool g_ConnectionLossAlreadyReported;
@@ -564,6 +567,9 @@ void ClientConnection::Init(VNCviewerApp *pApp)
 	m_DIBbits=NULL;
 	m_DIBbitsCache=NULL;
 	m_membitmap=NULL;
+	m_pSessionRecorder=NULL;
+	m_recBuffer=NULL;
+	m_recBufSize=0;
 	m_BigToolbar=false;
 	m_proxyhost[0] = _T('\0');
 	KillEvent = CreateEvent(NULL, FALSE, FALSE, NULL);
@@ -1658,6 +1664,7 @@ void ClientConnection::CreateDisplay()
 		AppendMenu(hsysmenu, MF_STRING, ID_DBUTTON,	sz_L18);
 		AppendMenu(hsysmenu, MF_SEPARATOR, NULL, NULL);
 		AppendMenu(hsysmenu, MF_STRING, ID_SW, menuLabel(IDS_VIEWER_SYSMENU_TAKE_SNAPSHOT, L"Take Snapshot  \tCtrl+Alt+Shift+S"));
+		AppendMenu(hsysmenu, MF_STRING, ID_RECORD, L"Record Session...");
 		// AppendMenu(hsysmenu, MF_STRING, ID_BUTTON,	_T("Show Toolbar Buttons"));
 		AppendMenu(hsysmenu, MF_SEPARATOR, NULL, NULL);
 		AppendMenu(hsysmenu, MF_STRING, ID_DINPUT,	sz_L19); // disable remote input
@@ -3507,9 +3514,10 @@ void ClientConnection::Authenticate(std::vector<CARD32>& current_auth)
 void ClientConnection::AuthSecureVNCPlugin()
 {
 	if (m_pIntegratedPluginInterface==NULL) {
-		if (m_hwndStatus)SetDlgItemTextW(m_hwndStatus,IDC_STATUS,L"SecureVNC Plugin authentication failed (SecureVNC Plugin interface available)");
+		if (m_hwndStatus)
+			SetDlgItemTextW(m_hwndStatus, IDC_STATUS, ViewerText(IDS_VIEWER_SECURE_FAILED).c_str());
 		SetEvent(KillEvent);
-		throw ErrorException(L"SecureVNC Plugin authentication failed (no plugin interface available)");
+		throw ErrorException(ViewerText(IDS_VIEWER_SECURE_FAILED).c_str());
 	}
 
 	char passwd[256];
@@ -3622,10 +3630,11 @@ void ClientConnection::AuthSecureVNCPlugin()
 
 	if (bCancel) {
 		// cancelled
-		if (m_hwndStatus)SetDlgItemTextW(m_hwndStatus,IDC_STATUS,L"Authentication cancelled");
+		if (m_hwndStatus)
+			SetDlgItemTextW(m_hwndStatus, IDC_STATUS, ViewerText(IDS_L54).c_str());
 		SetEvent(KillEvent);
 		Pressed_Cancel = true;
-		throw CancelException(L"Authentication cancelled");
+		throw CancelException(ViewerText(IDS_L54).c_str());
 	} else if (!bSuccess) {
 		// other failure
 		wchar_t _wles3[256];
@@ -3640,9 +3649,10 @@ void ClientConnection::AuthSecureVNCPlugin()
 void ClientConnection::AuthSecureVNCPlugin_old()
 {
 	if (!m_pIntegratedPluginInterface) {
-		if (m_hwndStatus)SetDlgItemTextW(m_hwndStatus,IDC_STATUS,L"SecureVNC Plugin authentication failed (SecureVNC Plugin interface available)");
+		if (m_hwndStatus)
+			SetDlgItemTextW(m_hwndStatus, IDC_STATUS, ViewerText(IDS_VIEWER_SECURE_FAILED).c_str());
 		SetEvent(KillEvent);
-		throw ErrorException(L"SecureVNC Plugin authentication failed (no plugin interface available)");
+		throw ErrorException(ViewerText(IDS_VIEWER_SECURE_FAILED).c_str());
 	}
 
 	char passwd[256];
@@ -3686,11 +3696,14 @@ void ClientConnection::AuthSecureVNCPlugin_old()
 				} 
 				else {
 					bTriedNoPassword = true;
-					if (m_hwndStatus)SetDlgItemTextW(m_hwndStatus,IDC_STATUS,L"WARNING: Server should be upgraded");
+					if (m_hwndStatus)
+						SetDlgItemTextW(m_hwndStatus, IDC_STATUS, ViewerText(IDS_VIEWER_UPGRADE).c_str());
 					Sleep(3000);
-					if (m_hwndStatus)SetDlgItemTextW(m_hwndStatus,IDC_STATUS,L"Using the vncpasswd as encryption key");
+					if (m_hwndStatus)
+						SetDlgItemTextW(m_hwndStatus, IDC_STATUS, ViewerText(IDS_VIEWER_KEY_WARNING).c_str());
 					Sleep(3000);
-					if (m_hwndStatus)SetDlgItemTextW(m_hwndStatus,IDC_STATUS,L"is not save. Password can be hacked!");
+					if (m_hwndStatus)
+						SetDlgItemTextW(m_hwndStatus, IDC_STATUS, ViewerText(IDS_VIEWER_KEY_RISK).c_str());
 					AuthDialog ad;
 					//adzm 2010-05-12 - passphrase
 					ad.m_bPassphraseMode = bPassphraseRequired;
@@ -3727,7 +3740,8 @@ void ClientConnection::AuthSecureVNCPlugin_old()
 			WriteExact((char*)pResponseData, nResponseLength);
 
 			if (m_pIntegratedPluginInterface) {
-				if (m_hwndStatus)SetDlgItemTextW(m_hwndStatus,IDC_PLUGIN_STATUS,L"Encryption initialized.");
+				if (m_hwndStatus)
+					SetDlgItemTextW(m_hwndStatus, IDC_PLUGIN_STATUS, ViewerText(IDS_VIEWER_ENCRYPTION_READY).c_str());
 			}
 
 			m_pIntegratedPluginInterface->FreeMemory(pResponseData);
@@ -3738,10 +3752,11 @@ void ClientConnection::AuthSecureVNCPlugin_old()
 
 	if (bCancel) {
 		// cancelled
-		if (m_hwndStatus)SetDlgItemTextW(m_hwndStatus,IDC_STATUS,L"Authentication cancelled");
+		if (m_hwndStatus)
+			SetDlgItemTextW(m_hwndStatus, IDC_STATUS, ViewerText(IDS_L54).c_str());
 		SetEvent(KillEvent);
 		Pressed_Cancel = true;
-		throw CancelException(L"Authentication cancelled");
+		throw CancelException(ViewerText(IDS_L54).c_str());
 	} else if (!bSuccess) {
 		// other failure
 		wchar_t _wles2[256];
@@ -5042,6 +5057,7 @@ void ClientConnection::SetFormatAndEncodings()
 	encs[se->nEncodings++] = Swap32IfLE(rfbEncodingHighResolutionWheel);
 	encs[se->nEncodings++] = Swap32IfLE(rfbEncodingChatFileTransfer);
 	encs[se->nEncodings++] = Swap32IfLE(rfbEncodingXvp);
+	encs[se->nEncodings++] = Swap32IfLE(rfbEncodingRemotePrint);
 
 	// adzm - 2010-07 - Extended clipboard
 	encs[se->nEncodings++] = Swap32IfLE(rfbEncodingExtendedClipboard);
@@ -5249,7 +5265,12 @@ ClientConnection::CloseWindows()
 }
 ClientConnection::~ClientConnection()
 {
-	
+	if (m_pSessionRecorder && m_pSessionRecorder->IsRecording()) {
+		KillTimer(m_hwndcn, IDT_RECORD_TIMER);
+		m_pSessionRecorder->Stop();
+		UpdateRecordMenuState(false);
+	}
+
 	omni_mutex_lock l(m_bitmapdcMutex);
 	StopSocketTimeout();
 	if (m_hwndStatus)
@@ -5266,6 +5287,11 @@ ClientConnection::~ClientConnection()
 	// Modif sf@2002 - Text Chat
 	if (m_pTextChat)
 		delete(m_pTextChat);
+
+	if (m_pSessionRecorder)
+		delete(m_pSessionRecorder);
+	if (m_recBuffer)
+		delete [] m_recBuffer;
 
 	//adzm - 2009-06-21
 	if (m_pPluginInterface) {
@@ -5983,8 +6009,8 @@ ClientConnection::TypeClipboardAsKeystrokes()
 	}
 	const size_t kMaxChars = 4096;
 	if (text.size() > kMaxChars) {
-		MessageBox(m_hwndcn, _T("The clipboard holds more than 4096 characters - nothing was typed."),
-		           _T("Type Clipboard as Keystrokes"), MB_OK | MB_ICONWARNING);
+		MessageBoxW(m_hwndcn, ViewerText(IDS_VIEWER_CLIP_LIMIT).c_str(),
+			ViewerText(IDS_VIEWER_CLIP_TITLE).c_str(), MB_OK | MB_ICONWARNING);
 		return;
 	}
 
@@ -8821,7 +8847,9 @@ void ClientConnection::GTGBS_CreateDisplay()
 			  m_hInstResDLL,
 			  (LPVOID)this);
 	helper::SafeSetWindowUserData(m_hwndMain, (LONG_PTR)this);
-	ImmAssociateContext(m_hwndMain, NULL);	
+	ImmAssociateContext(m_hwndMain, NULL);
+	if (!m_opts->m_restricted)
+		DragAcceptFiles(m_hwndMain, TRUE);
 }
 
 //
@@ -9136,9 +9164,10 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 				break;
 			case WM_SYSCHAR:
 				return true;
+			case WM_DROPFILES:
 			case WM_SYSCOMMAND:
 				{
-					switch (LOWORD(wParam))
+					switch (iMsg == WM_DROPFILES ? ID_CLIPBOARD_PASTE_FILES : LOWORD(wParam))
 					{
 					case ID_SW:
 						{
@@ -9150,13 +9179,17 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 							vnclog.Print(2, _T("Snapshot saved: %s\n"), snapshot.getSavedPath());
 						} else if (*snapshot.getError()) {
 							vnclog.Print(0, _T("Snapshot failed: %s\n"), snapshot.getError());
-							MessageBox(hwnd, snapshot.getError(), L"UltraVNC Viewer - Snapshot", MB_OK | MB_ICONERROR);
+							MessageBoxW(hwnd, snapshot.getError(), ViewerText(IDS_N5).c_str(), MB_OK | MB_ICONERROR);
 						}
 						}
 						//if (!_this->m_SWselect)
 						//{
 						//	_this->m_SWselect=true;
 						//}
+						break;
+
+					case ID_RECORD:
+						_this->ToggleRecording(hwnd);
 						break;
 
 					case ID_DESKTOP:
@@ -9247,11 +9280,13 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 						if (removedVnc || removedMs)
 						{
 							vnclog.Print(0, _T("Cleared saved password(s) from Credential Manager for %s:%d\n"), _this->m_host, _this->m_port);
-							MessageBoxW(hwnd, L"Saved password(s) removed from Credential Manager.", L"UltraVNC Viewer", MB_OK | MB_ICONINFORMATION);
+							MessageBoxW(hwnd, ViewerText(IDS_VIEWER_REMOVED).c_str(),
+								ViewerText(IDS_VIEWER_PRODUCT_NAME).c_str(), MB_OK | MB_ICONINFORMATION);
 						}
 						else
 						{
-							MessageBoxW(hwnd, L"No saved password was found for this connection.", L"UltraVNC Viewer", MB_OK | MB_ICONINFORMATION);
+							MessageBoxW(hwnd, ViewerText(IDS_VIEWER_NO_PASSWORD).c_str(),
+								ViewerText(IDS_VIEWER_PRODUCT_NAME).c_str(), MB_OK | MB_ICONINFORMATION);
 						}
 						return 0;
 					}
@@ -9468,17 +9503,14 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 					case ID_XVP_RESET:
 					{
 						if (!_this->m_fServerSupportsXvp) {
-							MessageBox(hwnd, _T("The server does not support the xvp VM power extension."),
-								_T("UltraVNC Viewer"), MB_ICONINFORMATION);
+							MessageBoxW(hwnd, ViewerText(IDS_VIEWER_VM_UNSUPPORTED).c_str(),
+								ViewerText(IDS_VIEWER_PRODUCT_NAME).c_str(), MB_ICONINFORMATION);
 							return 0;
 						}
-						const wchar_t *action =
-							(LOWORD(wParam) == ID_XVP_SHUTDOWN) ? L"shut down" :
-							(LOWORD(wParam) == ID_XVP_REBOOT) ? L"reboot" : L"reset";
-						wchar_t msg[256];
-						_snwprintf_s(msg, _countof(msg), _TRUNCATE,
-							L"Do you want to %s the remote virtual machine?", action);
-						if (MessageBoxW(hwnd, msg, _T("UltraVNC Viewer - VM Power"),
+						const UINT question =
+							(LOWORD(wParam) == ID_XVP_SHUTDOWN) ? IDS_VIEWER_VM_OFF :
+							(LOWORD(wParam) == ID_XVP_REBOOT) ? IDS_VIEWER_VM_REBOOT : IDS_VIEWER_VM_RESET;
+						if (MessageBoxW(hwnd, ViewerText(question).c_str(), ViewerText(IDS_VIEWER_VM_TITLE).c_str(),
 								MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES) {
 							_this->SendXvpMsg((CARD8)(
 								(LOWORD(wParam) == ID_XVP_SHUTDOWN) ? rfbXvpShutdown :
@@ -9502,21 +9534,36 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 					case ID_CLIPBOARD_PASTE_FILES:
 					{
 						auto ft = _this->m_pFileTransfer;
-						DWORD sequence = ft ? ft->shortcutSequence : 0;
-						if (ft) ft->shortcutSequence = 0;
-						if (!ft || !_this->m_running || _this->m_opts->m_DisableClipboard || _this->m_opts->m_ViewOnly ||
-							!_this->m_fServerKnowsFileTransfer || _this->m_opts->m_szUploadLocal[0]) return 0;
+						struct DropHandle {
+							HDROP value;
+							~DropHandle() { if (value) DragFinish(value); }
+						} drop{ iMsg == WM_DROPFILES ? reinterpret_cast<HDROP>(wParam) : nullptr };
+						POINT point{};
+						if (iMsg == WM_DROPFILES && (!drop.value || !DragQueryPoint(drop.value, &point)))
+							return 0;
+						DWORD sequence = ft && !drop.value ? ft->shortcutSequence : 0;
+						if (ft && !drop.value) ft->shortcutSequence = 0;
+						if (!ft || !_this->m_running || _this->m_opts->m_restricted || _this->m_opts->m_DisableClipboard || _this->m_opts->m_ViewOnly ||
+							!_this->m_fServerKnowsFileTransfer || _this->m_opts->m_szUploadLocal[0]) {
+							if (drop.value) MessageBoxW(hwnd, FilePaste::Label(m_hInstResDLL, IDS_DROP_DENIED, L"File transfer is unavailable for this connection.").c_str(), L"UltraVNC", MB_ICONWARNING);
+							return 0;
+						}
 						if (ft->m_fFileTransferRunning || _this->m_pTextChat->m_fTextChatRunning) {
 							MessageBoxW(hwnd, FilePaste::Label(m_hInstResDLL, IDS_PASTE_BUSY, L"Finish the current transfer or chat first.").c_str(), L"UltraVNC", MB_OK);
 							return 0;
 						}
 						FilePaste::Selection copied;
-						if (!FilePaste::Read(hwnd, copied)) {
+						if (!(drop.value ? FilePaste::ParseDrop(drop.value, copied) : FilePaste::Read(hwnd, copied))) {
 							MessageBoxW(hwnd, FilePaste::Label(m_hInstResDLL, IDS_PASTE_INVALID, L"Copy files from one local folder first.").c_str(), L"UltraVNC", MB_ICONWARNING);
 							return 0;
 						}
 						if (sequence && copied.sequence != sequence) return 0;
-						if (sequence && ft->pasteShortcut) ft->directPaste = copied;
+						if (drop.value) {
+							copied.dropped = true;
+							DragFinish(drop.value);
+							drop.value = nullptr;
+						}
+						if (copied.dropped || (sequence && ft->pasteShortcut)) ft->directPaste = copied;
 						ft->pasteSelection = std::move(copied);
 						SendMessage(hwnd, WM_SYSCOMMAND, ID_FILETRANSFER, 0);
 						ft->pasteSelection = {};
@@ -10210,7 +10257,7 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 							vnclog.Print(2, _T("Snapshot saved: %s\n"), snapshot.getSavedPath());
 						} else if (*snapshot.getError()) {
 							vnclog.Print(0, _T("Snapshot failed: %s\n"), snapshot.getError());
-							MessageBox(hwnd, snapshot.getError(), L"UltraVNC Viewer - Snapshot", MB_OK | MB_ICONERROR);
+							MessageBoxW(hwnd, snapshot.getError(), ViewerText(IDS_N5).c_str(), MB_OK | MB_ICONERROR);
 						}
 					}
 					return 0;
@@ -10228,6 +10275,11 @@ LRESULT CALLBACK ClientConnection::WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, 
 				}
 				else
 					_this->m_pFileTransfer->ProcessFileTransferMsg();
+				return 0;
+			}
+			if ((iMsg == PrintJobReceivedMessage) && (_this->m_pFileTransfer != NULL))
+			{
+				_this->m_pFileTransfer->PrintPendingJob();
 				return 0;
 			}
             // 24 March 2008 jdp
@@ -10521,6 +10573,10 @@ LRESULT CALLBACK ClientConnection::WndProchwnd(HWND hwnd, UINT iMsg, WPARAM wPar
 					_this->RetryClipboard();
 					return 0;
 				}
+				if (wParam == IDT_RECORD_TIMER) {
+					_this->CaptureRecordFrame();
+					return 0;
+				}
 				if (wParam !=0 && _this->m_running &&  !_this->m_pFileTransfer->m_fFileTransferRunning) {
 					if (wParam == _this->m_emulate3ButtonsTimer)
 					{
@@ -10765,6 +10821,11 @@ LRESULT CALLBACK ClientConnection::WndProchwnd(HWND hwnd, UINT iMsg, WPARAM wPar
 				// Stop watching the clipboard (we are a format listener,
 				// not part of the legacy viewer chain)
 				if (hwnd == _this->m_hwndcn) {
+					if (_this->m_pSessionRecorder && _this->m_pSessionRecorder->IsRecording()) {
+						KillTimer(_this->m_hwndcn, IDT_RECORD_TIMER);
+						_this->m_pSessionRecorder->Stop();
+						_this->UpdateRecordMenuState(false);
+					}
 					_this->CancelClipboardRetry();
 					BOOL res = RemoveClipboardFormatListener(hwnd);
 					vnclog.Print(6, _T("WndProchwnd RemoveClipboardFormatListener hwnd 0x%08x (%li)\n"), hwnd, res);
@@ -11670,3 +11731,215 @@ void ClientConnection::checkParemeters()
 	}
 }
 
+
+// Session recording (.mp4 via Media Foundation, .avi via avilog)
+void ClientConnection::UpdateRecordMenuState(bool recording)
+{
+	HMENU hsysmenu = GetSystemMenu(m_hwndMain, FALSE);
+	if (hsysmenu)
+		ModifyMenu(hsysmenu, ID_RECORD, MF_BYCOMMAND | MF_STRING | (recording ? MF_CHECKED : MF_UNCHECKED),
+			ID_RECORD, recording ? _T("Stop Recording") : _T("Record Session..."));
+}
+
+void ClientConnection::ToggleRecording(HWND hwnd)
+{
+	if (m_pSessionRecorder && m_pSessionRecorder->IsRecording()) {
+		KillTimer(m_hwndcn, IDT_RECORD_TIMER);
+		int frames = m_pSessionRecorder->GetFrameCount();
+		m_pSessionRecorder->Stop();
+		UpdateRecordMenuState(false);
+		TCHAR msg[256];
+		_sntprintf_s(msg, _countof(msg), _TRUNCATE, _T("Recording stopped. %d frames written."), frames);
+		MessageBox(hwnd, msg, L"UltraVNC Viewer - Record Session", MB_OK | MB_ICONINFORMATION);
+		return;
+	}
+
+	// Default to the snapshot folder/prefix (%hostname% token and env vars expanded)
+	const TCHAR* hostname = m_host;
+	auto expandToken = [](std::basic_string<TCHAR> s, const TCHAR* host) {
+		std::basic_string<TCHAR> safe;
+		for (const TCHAR* p = host; p && *p; p++) {
+			TCHAR c = *p;
+			safe += (c < 32 || _tcschr(_T("\\/:*?\"<>|"), c)) ? _T('_') : c;
+		}
+		const TCHAR* token = _T("%hostname%");
+		const size_t tl = _tcslen(token);
+		std::basic_string<TCHAR> out;
+		for (const TCHAR* p = s.c_str(); *p;) {
+			if (_tcsnicmp(p, token, tl) == 0) { out += safe; p += tl; }
+			else out += *p++;
+		}
+		return out;
+	};
+
+	TCHAR initialDir[MAX_PATH] = _T("");
+	if (*m_opts->m_document_folder) {
+		TCHAR expanded[MAX_PATH];
+		const DWORD len = ExpandEnvironmentStrings(expandToken(m_opts->m_document_folder, hostname).c_str(),
+			expanded, _countof(expanded));
+		if (len && len <= _countof(expanded))
+			_tcscpy_s(initialDir, expanded);
+	}
+
+	SYSTEMTIME now;
+	GetLocalTime(&now);
+	TCHAR file[MAX_PATH] = _T("");
+	std::basic_string<TCHAR> prefix = *m_opts->m_prefix ? expandToken(m_opts->m_prefix, hostname) : _T("vnc");
+	_sntprintf_s(file, _countof(file), _TRUNCATE, _T("%s_%04u%02u%02u_%02u%02u%02u"),
+		prefix.c_str(), now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond);
+
+	OPENFILENAME ofn = {};
+	ofn.lStructSize = sizeof(ofn);
+	ofn.hwndOwner = hwnd;
+	ofn.lpstrFilter = _T("MP4 video (*.mp4)\0*.mp4\0AVI video (*.avi)\0*.avi\0");
+	ofn.lpstrFile = file;
+	ofn.nMaxFile = _countof(file);
+	ofn.nFilterIndex = 1;
+	ofn.lpstrDefExt = NULL;
+	ofn.lpstrInitialDir = *initialDir ? initialDir : NULL;
+	ofn.Flags = OFN_OVERWRITEPROMPT | OFN_NOCHANGEDIR;
+	if (!GetSaveFileName(&ofn))
+		return;
+	const TCHAR* ext = _tcsrchr(file, _T('.'));
+	if (!ext || (_tcsicmp(ext, _T(".mp4")) != 0 && _tcsicmp(ext, _T(".avi")) != 0)) {
+		const TCHAR* suffix = ofn.nFilterIndex == 2 ? _T(".avi") : _T(".mp4");
+		if (_tcslen(file) + _tcslen(suffix) >= _countof(file)) {
+			MessageBox(hwnd, _T("The recording file name is too long."), _T("UltraVNC Viewer - Record Session"),
+				MB_OK | MB_ICONERROR);
+			return;
+		}
+		_tcscat_s(file, suffix);
+		if (GetFileAttributes(file) != INVALID_FILE_ATTRIBUTES &&
+			MessageBox(hwnd, _T("The recording file already exists. Replace it?"),
+				_T("UltraVNC Viewer - Record Session"), MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) != IDYES)
+			return;
+	}
+
+	int width = 0, height = 0;
+	{
+		omni_mutex_lock l(m_bitmapdcMutex);
+		if (m_membitmap && m_DIBbits) {
+			width = m_si.framebufferWidth;
+			height = m_si.framebufferHeight;
+		}
+	}
+	if (!width || !height) {
+		MessageBox(hwnd, L"No framebuffer to record", L"UltraVNC Viewer - Record Session", MB_OK | MB_ICONERROR);
+		return;
+	}
+
+	// Remember the chosen folder for snapshots and future recordings
+	if (!_tcschr(m_opts->m_document_folder, _T('%'))) {
+		TCHAR* slash = _tcsrchr(file, _T('\\'));
+		if (slash) {
+			const size_t len = slash - file + (slash == file + 2 && file[1] == _T(':'));
+			_tcsncpy_s(m_opts->m_document_folder, file, len);
+		}
+	}
+
+	const int fps = 10;
+	SessionRecorder* rec = new SessionRecorder();
+	if (!rec->Start(file, width, height, fps)) {
+		MessageBox(hwnd, rec->GetLastError(), L"UltraVNC Viewer - Record Session", MB_OK | MB_ICONERROR);
+		delete rec;
+		return;
+	}
+	if (!SetTimer(m_hwndcn, IDT_RECORD_TIMER, 1000 / fps, NULL)) {
+		delete rec;
+		MessageBox(hwnd, _T("Could not start the recording timer."), _T("UltraVNC Viewer - Record Session"),
+			MB_OK | MB_ICONERROR);
+		return;
+	}
+	delete m_pSessionRecorder;
+	m_pSessionRecorder = rec;
+	UpdateRecordMenuState(true);
+	vnclog.Print(2, _T("Recording session to %s\n"), file);
+}
+
+void ClientConnection::CaptureRecordFrame()
+{
+	bool resized;
+	{
+		omni_mutex_lock l(m_bitmapdcMutex);
+		if (!m_pSessionRecorder || !m_pSessionRecorder->IsRecording() || !m_membitmap || !m_DIBbits)
+			return;
+
+		const int w = m_si.framebufferWidth & ~1;
+		const int h = m_si.framebufferHeight & ~1;
+		resized = w != m_pSessionRecorder->GetWidth() || h != m_pSessionRecorder->GetHeight();
+		if (!resized) {
+			const UINT stride = w * 4;
+			const UINT need = stride * h;
+			if (m_recBufSize < need) {
+				BYTE* buffer = new (std::nothrow) BYTE[need];
+				if (!buffer)
+					return;
+				delete [] m_recBuffer;
+				m_recBuffer = buffer;
+				m_recBufSize = need;
+			}
+
+			const bool topDown = m_pSessionRecorder->WantsTopDown();
+			const UINT sourceStride = m_si.framebufferWidth * 4;
+			DIBSECTION dib = {};
+			if (m_myFormat.bitsPerPixel == 32 && m_myFormat.trueColour &&
+				m_myFormat.redShift == 16 && m_myFormat.greenShift == 8 && m_myFormat.blueShift == 0 &&
+				GetObject(m_membitmap, sizeof(dib), &dib) == sizeof(dib) &&
+				dib.dsBm.bmBits == m_DIBbits && dib.dsBm.bmBitsPixel == 32 &&
+				dib.dsBm.bmWidthBytes == sourceStride && dib.dsBmih.biHeight == -m_si.framebufferHeight &&
+				dib.dsBitfields[0] == 0xff0000 && dib.dsBitfields[1] == 0xff00 && dib.dsBitfields[2] == 0xff) {
+				const BYTE* source = static_cast<const BYTE*>(m_DIBbits);
+				for (int row = 0; row < h; ++row) {
+					memcpy(m_recBuffer + row * stride, source + (topDown ? row : h - 1 - row) * sourceStride, stride);
+				}
+			} else {
+				BITMAPINFO bi = {};
+				bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+				bi.bmiHeader.biWidth = w;
+				bi.bmiHeader.biHeight = topDown ? -h : h;
+				bi.bmiHeader.biPlanes = 1;
+				bi.bmiHeader.biBitCount = 32;
+				bi.bmiHeader.biCompression = BI_RGB;
+
+				HDC captureDC = CreateCompatibleDC(m_hmemdc);
+				if (!captureDC)
+					return;
+				void* bits = NULL;
+				HBITMAP bitmap = CreateDIBSection(captureDC, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+				bool captured = false;
+				if (bitmap && bits) {
+					ObjectSelector dest(captureDC, bitmap);
+					ObjectSelector source(m_hmemdc, m_membitmap);
+					captured = GetCurrentObject(captureDC, OBJ_BITMAP) == bitmap &&
+						GetCurrentObject(m_hmemdc, OBJ_BITMAP) == m_membitmap &&
+						BitBlt(captureDC, 0, 0, w, h, m_hmemdc, 0, 0, SRCCOPY) && GdiFlush();
+					if (captured)
+						memcpy(m_recBuffer, bits, need);
+				}
+				if (bitmap)
+					DeleteObject(bitmap);
+				DeleteDC(captureDC);
+				if (!captured)
+					return;
+			}
+		}
+	}
+
+	if (resized) {
+		KillTimer(m_hwndcn, IDT_RECORD_TIMER);
+		m_pSessionRecorder->Stop();
+		UpdateRecordMenuState(false);
+		vnclog.Print(0, _T("Recording stopped: remote desktop was resized\n"));
+		MessageBox(m_hwndMain, _T("Recording stopped because the remote desktop was resized."),
+			_T("UltraVNC Viewer - Record Session"), MB_OK | MB_ICONINFORMATION);
+		return;
+	}
+	if (!m_pSessionRecorder->AddFrame(m_recBuffer)) {
+		KillTimer(m_hwndcn, IDT_RECORD_TIMER);
+		m_pSessionRecorder->Stop();
+		UpdateRecordMenuState(false);
+		vnclog.Print(0, _T("Recording stopped: %s\n"), m_pSessionRecorder->GetLastError());
+		MessageBox(m_hwndMain, m_pSessionRecorder->GetLastError(), _T("UltraVNC Viewer - Record Session"),
+			MB_OK | MB_ICONERROR);
+	}
+}
