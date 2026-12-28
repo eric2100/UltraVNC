@@ -1,0 +1,52 @@
+name: PR 452 merge regression
+on:
+  push:
+    branches: [qa/pr452-merge-faa2c6-0ba775b]
+permissions:
+  contents: read
+jobs:
+  viewer:
+    if: github.repository == 'eric2100/UltraVNC'
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 0ba775be52fdebce3540a3077a7ca6e3fd25031f
+          submodules: true
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact merge source
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD) -ne '0ba775be52fdebce3540a3077a7ca6e3fd25031f') { throw 'Wrong candidate' }
+          if ((git rev-parse 'HEAD^{tree}') -ne '0f7a01a0a278b3980558598ed835cf5564ec3a99') { throw 'Wrong tree' }
+          git -c core.whitespace=cr-at-eol diff --check faa2c6dc36ba60ad306d162f562b884d7d41e852 HEAD
+          if ($LASTEXITCODE) { throw 'Whitespace errors' }
+          git diff --stat faa2c6dc36ba60ad306d162f562b884d7d41e852 HEAD
+      - name: Verify Windows native clipboard, transfer, translation and upstream printing
+        shell: cmd
+        env:
+          PYTHONUTF8: '1'
+          CXX: cl
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cl /nologo /EHsc /std:c++17 tests\clipboard_files_test.cpp shell32.lib user32.lib || exit /b 1
+          clipboard_files_test.exe || exit /b 1
+          python tests\clipboard_gate_test.py || exit /b 1
+          python tests\explorer_target_test.py || exit /b 1
+          python tests\viewer_text_test.py || exit /b 1
+          python tests\drop_window_test.py || exit /b 1
+          cl /nologo /EHsc /std:c++17 tests\file_transfer_controls_test.cpp user32.lib comctl32.lib gdi32.lib || exit /b 1
+          file_transfer_controls_test.exe || exit /b 1
+          python tests\printer_regression.py --msbuild "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe" || exit /b 1
+          python tests\capture_regression.py --msbuild "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe" || exit /b 1
+      - name: Build Release x64 Viewer and Traditional Chinese resources
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          vcpkg integrate install || exit /b 1
+          set "ARGS=/nologo /m:2 /v:minimal /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:VcpkgTriplet=x64-windows-static"
+          msbuild vncviewer\vncviewer.sln %ARGS% || exit /b 1
+          cd translations\vncviewer\ChineseTW
+          rc /nologo /i ..\..\..\vncviewer\res /fo check.res vncviewer.rc || exit /b 1
