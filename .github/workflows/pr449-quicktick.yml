@@ -1,0 +1,64 @@
+name: PR 449 QuickTick real timer regression
+on:
+  push:
+    branches: [qa/pr449-linear-quicktick-f28663a]
+permissions:
+  contents: read
+jobs:
+  viewer:
+    if: github.repository == 'eric2100/UltraVNC'
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: f28663ada8fc0d1f30c0d988f4a86a2607b192c1
+          submodules: true
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact candidate and alternate same-tree normal merge
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD) -ne 'f28663ada8fc0d1f30c0d988f4a86a2607b192c1') { throw 'Wrong candidate' }
+          if ((git rev-parse 'HEAD^{tree}') -ne '13e2159bc5aecca8585dc511e32518baef9e45a8') { throw 'Wrong tree' }
+          if ((git rev-parse 'b5b649d25a859fef436166837afb9a70116145f0^{tree}') -ne '13e2159bc5aecca8585dc511e32518baef9e45a8') { throw 'Merge candidate mismatch' }
+          git -c core.whitespace=cr-at-eol diff --check faa2c6dc36ba60ad306d162f562b884d7d41e852 HEAD
+          if ($LASTEXITCODE) { throw 'Whitespace errors' }
+      - name: Test production timer dispatch and actual legacy permission behavior
+        shell: cmd
+        env:
+          PYTHONUTF8: '1'
+          CXX: cl
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          python tests\quick_panel_test.py || exit /b 1
+          cl /nologo /EHsc /std:c++17 tests\clipboard_files_test.cpp shell32.lib user32.lib || exit /b 1
+          clipboard_files_test.exe || exit /b 1
+          python tests\clipboard_gate_test.py || exit /b 1
+          python tests\explorer_target_test.py || exit /b 1
+          python tests\drop_window_test.py || exit /b 1
+          cl /nologo /EHsc /std:c++17 tests\file_transfer_controls_test.cpp user32.lib comctl32.lib gdi32.lib || exit /b 1
+          file_transfer_controls_test.exe || exit /b 1
+      - name: Demonstrate same regression fails with pre-fix production timer
+        shell: cmd
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          python -c "from pathlib import Path; import subprocess; Path('vncviewer/FileTransfer.cpp').write_bytes(subprocess.check_output(['git','show','f9b158ac08e3ae53dcb254ac45f2cccb9aa59018:vncviewer/FileTransfer.cpp']))" || exit /b 1
+          python tests\quick_panel_test.py > negative.log 2>&1
+          if not errorlevel 1 exit /b 1
+          type negative.log
+          findstr /C:"FAIL: QuickTick requested permission" negative.log || exit /b 1
+          git restore -- vncviewer/FileTransfer.cpp || exit /b 1
+          git diff --exit-code || exit /b 1
+          echo PASS negative control rejected the original timer behavior
+      - name: Build Release x64 Viewer and Traditional Chinese resources
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          vcpkg integrate install || exit /b 1
+          set "ARGS=/nologo /m:2 /v:minimal /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:VcpkgTriplet=x64-windows-static"
+          msbuild vncviewer\vncviewer.sln %ARGS% || exit /b 1
+          cd translations\vncviewer\ChineseTW
+          rc /nologo /i ..\..\..\vncviewer\res /fo check.res vncviewer.rc || exit /b 1
