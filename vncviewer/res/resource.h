@@ -485,6 +485,7 @@
 #define ID_DESKTOP                      50111
 #define IDS_H33                         50111
 #define ID_TEXTCHAT                     50112
+#define ID_RECORD                       50113
 #define IDS_H34                         50112
 #define IDS_H35                         50113
 #define IDS_H36                         50114
@@ -700,6 +701,14 @@
 #define IDS_N13                         50321
 #define IDS_N14                         50322
 #define IDS_VIEWER_PRODUCT_NAME         50420
+#define IDS_CERT_INVALID                   50421
+#define IDS_CERT_VIEW                      50422
+#define IDS_CERT_REMEMBER                  50423
+#define IDS_CERT_CONTINUE                  50424
+#define IDS_CERT_UNTRUSTED_ROOT            50425
+#define IDS_CERT_NAME_MISMATCH             50426
+#define IDS_CERT_EXPIRED                   50427
+#define IDS_CERT_UNKNOWN_ERROR             50428
 #define IDS_LANGUAGE_NAME               50323
 #define IDS_I4                          50324
 #define IDS_TAB_ENCODERS                50400
@@ -716,6 +725,33 @@
 #define IDS_L98                         50411
 #define IDS_FT_BATCH_RESULT 50460
 #define IDS_L99                         50412
+
+#define IDS_VIEWER_KEY_WARNING 50462
+#define IDS_VIEWER_KEY_RISK 50463
+#define IDS_VIEWER_ENCRYPTION_READY 50464
+#define IDS_UPLOAD_ERROR 50465
+#define IDS_UPLOAD_STATUS 50466
+#define IDS_UPLOAD_COMPLETE 50467
+#define IDS_UPLOAD_LOCAL 50468
+#define IDS_UPLOAD_REMOTE 50469
+#define IDS_UPLOAD_MISSING 50470
+#define IDS_UPLOAD_DENIED 50471
+#define IDS_UPLOAD_ABORT 50472
+#define IDS_UPLOAD_FAILED 50473
+#define IDS_UPLOAD_SUCCESS 50474
+#define IDS_VIEWER_UNZIPPED 50475
+#define IDS_VIEWER_UNZIPPING 50476
+#define IDS_VIEWER_SECURE_FAILED 50477
+#define IDS_VIEWER_CLIP_LIMIT 50478
+#define IDS_VIEWER_CLIP_TITLE 50479
+#define IDS_VIEWER_REMOVED 50480
+#define IDS_VIEWER_NO_PASSWORD 50481
+#define IDS_VIEWER_VM_UNSUPPORTED 50483
+#define IDS_VIEWER_VM_TITLE 50484
+#define IDS_VIEWER_VM_OFF 50485
+#define IDS_VIEWER_VM_REBOOT 50486
+#define IDS_VIEWER_VM_RESET 50487
+#define IDS_VIEWER_UPGRADE 50496
 
 #define IDS_VIEWER_SYSMENU_TAKE_SNAPSHOT 50429
 #define IDS_VIEWER_SYSMENU_ENABLE_AUTOMATIC_SYNCHRONIZATION 50430
@@ -750,6 +786,7 @@
 #define IDS_VIEWER_SYSMENU_CLOSE_DAEMON 50459
 #define ID_CLIPBOARD_PASTE_FILES 50992
 #define ID_CLIPBOARD_ENABLE_FILES 50993
+#define IDS_DROP_DENIED 50494
 #define IDS_PASTE_ENABLE 50488
 #define IDS_PASTE_NOW 50489
 #define IDS_PASTE_INVALID 50490
