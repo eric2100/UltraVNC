@@ -20,10 +20,10 @@ jobs:
         include:
           - role: server
             peer: viewer
-            image: windows-2022
+            image: windows-2025
           - role: viewer
             peer: server
-            image: windows-2025
+            image: windows-2022
     defaults:
       run:
         working-directory: tests/zh-tw-live
