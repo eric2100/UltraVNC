@@ -188,6 +188,7 @@ async def scenario(conn):
     keep=spawn(keepalive())
     stamp('Windows host '+socket.gethostname()+' joined the isolated test pair')
     if SERVER:
+        Path(r'C:\UV47Data').mkdir()
         await run('upgrade.ps1','-Phase','Provision')
         await send(b'S')
     else:

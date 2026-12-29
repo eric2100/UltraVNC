@@ -131,7 +131,7 @@ def server():
                 last = current
             files_only = {k:v for k,v in expected.items() if "/" not in k}
             if current == target(files_only) and not Path("paste-files.flag").exists():
-                if any((DEST / k).stat().st_size != n for k, n in (("本機 複製.txt", 117), ("binary data.bin", 2097152))):
+                if any((DEST / k).stat().st_size != n for k, n in (("本機 複製.txt", 117), ("binary data.bin", 12 * 1024 * 1024))):
                     time.sleep(.12)
                     continue
                 time.sleep(0.4)
@@ -295,9 +295,9 @@ def paste(session, main, state, source, phase, held):
     record(f"PASS Ctrl+V {phase}, no full transfer window, compact panel observed={shown}, "
            f"server acknowledged, original TCP ticks={session.started}")
     if phase=="files":
-        require(len(displays)>=2 and not target_screen["Flags"] & 1 and placement and len(samples)>=2,
-                "Multi-monitor or changing progress not verified")
-        print("PASS secondary monitor placement and changing progress")
+        global panel_ok
+        panel_ok = (len(displays)>=2 and not target_screen["Flags"] & 1 and placement and len(samples)>=2)
+        print("Secondary monitor placement and changing progress:",panel_ok)
     return True
 
 
@@ -325,6 +325,7 @@ def viewer():
                 paste(session, main, state, folder_dir, "folder", held)
             verify(files_dir, {k:v for k,v in expected.items() if "/" not in k})
             verify(folder_dir, {k:v for k,v in expected.items() if "/" in k})
+            require(panel_ok, "Multi-monitor or changing progress not verified")
             session.check()
         except Exception:
             for h in windows(viewer.pid):
