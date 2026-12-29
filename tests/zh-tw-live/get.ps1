@@ -13,8 +13,6 @@ function Get-Installer([string]$Tag, [string]$Name, [string]$Local) {
     if ("sha256:$hash" -ne $assets[0].digest) {throw "Digest mismatch: $Tag"}
     return $hash
 }
-$old = Get-Installer 'v1.8.4.6-dev.4' 'UltraVNC-1.8.4.6-dev-x64-zh-TW-Enhanced-Setup.exe' 'setup-old.exe'
-if ($old -ne 'ADB576FB8A6A5D3DFBFEF4DC045C6E7E4794EEFDA41C34D14C2F47DE683BAA32') { throw 'Old release changed' }
 # The candidate is a Git blob in this fork. No installer is committed to
 # the source tree. Once released, reruns can fetch the same pinned bytes.
 $blob='d1226b21de004d6b36309db4ae2710133270cef4'

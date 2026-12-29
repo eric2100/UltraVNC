@@ -52,7 +52,7 @@ def inventory(directory):
 
 
 def fixture(files_dir=None, folder_dir=None):
-    files = {"本機 複製.txt": 117, "binary data.bin": 2 * 1024 * 1024,
+    files = {"本機 複製.txt": 117, "binary data.bin": 12 * 1024 * 1024,
              "folder/子檔案.txt": 8193}
     expected = {}
     for name, size in files.items():
@@ -111,7 +111,7 @@ def explorer(path):
 
 
 def server():
-    DEST.mkdir()
+    DEST.mkdir(parents=True)
     shell, window, hwnd = explorer(DEST)
     try:
         require(gui.GetForegroundWindow() == hwnd and not any(DEST.iterdir()), "Expected empty Explorer")
@@ -219,6 +219,16 @@ def copy_items(source, held):
 
 
 def paste(session, main, state, source, phase, held):
+    import win32api
+    displays = [win32api.GetMonitorInfo(m[0]) for m in win32api.EnumDisplayMonitors()]
+    print("Displays", displays)
+    target_screen = next((d for d in displays if not d["Flags"] & 1), displays[0])
+    x,y,r,b = target_screen["Work"]
+    gui.ShowWindow(main, wc.SW_RESTORE)
+    gui.MoveWindow(main,x+10,y+10,min(850,r-x-20),min(620,b-y-20),True)
+    time.sleep(.4)
+    samples=set()
+    placement=True
     sequence = copy_items(source, held)
     wait("Cannot foreground Viewer", lambda: foreground(main), 10, session.check)
     require(state(TOGGLE) & wc.MF_CHECKED and not state(MANUAL) & 3, "Viewer clipboard not ready")
@@ -254,6 +264,14 @@ def paste(session, main, state, source, phase, held):
                     raise RuntimeError("Direct paste unexpectedly opened the full transfer window")
             elif gui.IsWindowVisible(h) and gui.GetClassName(h).lower() == "static" and child(h, 1):
                 active = True
+                rect=gui.GetWindowRect(h)
+                master=gui.GetWindowRect(main)
+                placement &= (x<=rect[0]<rect[2]<=r and y<=rect[1]<rect[3]<=b and
+                              x<=(master[0]+master[2])//2<r and y<=(master[1]+master[3])//2<b)
+                pos=gui.SendMessage(child(h,1),0x408,0,0)
+                if pos not in samples:
+                    print("Panel",rect,"Viewer",master,"work",target_screen["Work"],"progress",pos)
+                    samples.add(pos)
                 if not shown:
                     shown = True
                     print(f"{phase}: compact transfer progress visible")
@@ -276,6 +294,10 @@ def paste(session, main, state, source, phase, held):
     require(session.stamp() == session.started, "RFB connection changed")
     record(f"PASS Ctrl+V {phase}, no full transfer window, compact panel observed={shown}, "
            f"server acknowledged, original TCP ticks={session.started}")
+    if phase=="files":
+        require(len(displays)>=2 and not target_screen["Flags"] & 1 and placement and len(samples)>=2,
+                "Multi-monitor or changing progress not verified")
+        print("PASS secondary monitor placement and changing progress")
     return True
 
 

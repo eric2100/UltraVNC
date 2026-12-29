@@ -1,8 +1,8 @@
 name: UltraVNC x64 two Windows hosts
-run-name: UltraVNC 1.8.4.7 • two Windows hosts • ${{ github.event.head_commit.message }}
+run-name: PR 449 Windows pair and monitor placement
 on:
   push:
-    branches: [qa/zh-tw-live-1847-windows]
+    branches: [qa/pr449-pair-76bf306f]
     paths:
       - '.github/workflows/windows-live.yml'
       - 'tests/zh-tw-live/**'
@@ -11,7 +11,7 @@ permissions:
   actions: read
 jobs:
   windows:
-    if: github.repository == 'eric2100/UltraVNC' && github.ref == 'refs/heads/qa/zh-tw-live-1847-windows'
+    if: github.repository == 'eric2100/UltraVNC' && github.ref == 'refs/heads/qa/pr449-pair-76bf306f'
     runs-on: ${{ matrix.image }}
     timeout-minutes: 68
     strategy:
@@ -45,22 +45,29 @@ jobs:
           python -V
           python -m pip install --disable-pip-version-check --only-binary=:all: iroh==1.2.0 psutil==7.0.0 pywin32 pywinauto==0.6.9
           if ($LASTEXITCODE) {throw "Dependencies"}
-      - name: Verify the old installer and the prospective dev.2 installer
+      - name: Get pinned WinVNC server
+        if: matrix.role == 'server'
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./get.ps1
-      - name: Compile and verify a single installer for the pair
-        if: matrix.role == 'server'
-        env:
-          RUNNER_ENVIRONMENT: ${{ runner.environment }}
-        run: ./pack.ps1
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: matrix.role == 'server'
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        if: matrix.role == 'viewer'
         with:
-          name: installer-${{ env.PAIR }}
-          path: tests/zh-tw-live/build/setupfile/UltraVNC-1.8.4.7-dev.2-x64-zh-TW-Enhanced-Setup.exe
-          if-no-files-found: error
-          retention-days: 7
+          ref: 76bf306f30c391664206246bb4cb22ec6c2e7b3e
+          path: src
+          submodules: true
+          persist-credentials: false
+      - name: Build exact Viewer
+        if: matrix.role == 'viewer'
+        working-directory: src
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          vcpkg integrate install || exit /b 1
+          msbuild vncviewer\vncviewer.sln /nologo /m:2 /v:minimal /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:VcpkgTriplet=x64-windows-static || exit /b 1
+      - name: Configure extended desktop
+        if: matrix.role == 'viewer'
+        run: ./displays.ps1
       - name: Create a one-run peer identity
         run: python -u pair.py identity
       - name: Publish only the ephemeral public identity and relay address
@@ -75,7 +82,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EXPECTED: public-${{ matrix.peer }}-${{ env.PAIR }}
         run: |
-          for ($attempt=0; $attempt -lt 150; $attempt++) {
+          for ($attempt=0; $attempt -lt 390; $attempt++) {
             $items=gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID/artifacts" --jq '.artifacts[].name'
             if ($items -contains $env:EXPECTED) { exit 0 }
             Start-Sleep -Seconds 5
@@ -86,17 +93,7 @@ jobs:
         with:
           name: public-${{ matrix.peer }}-${{ env.PAIR }}
           path: tests/zh-tw-live/peer
-      - name: Use the exact same installer on the Viewer
-        if: matrix.role == 'viewer'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: installer-${{ env.PAIR }}
-          path: tests/zh-tw-live/candidate
-      - name: Record installer checksum
-        run: |
-          if ($env:LAB_ROLE -eq 'viewer') { Copy-Item -LiteralPath 'candidate/UltraVNC-1.8.4.7-dev.2-x64-zh-TW-Enhanced-Setup.exe' -Destination setup.exe -Force }
-          Write-Host "Testing SHA256 $((Get-FileHash setup.exe).Hash)"
-      - name: Remote deployment, bidirectional 90 MiB and Explorer Ctrl+V
+      - name: Send real Ctrl+V and measure progress
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |

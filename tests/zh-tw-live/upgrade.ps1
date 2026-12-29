@@ -3,7 +3,7 @@
 param(
     [Parameter(Mandatory)][ValidateSet('Provision','Upgrade','Cleanup','Inspect')][string]$Phase,
     [ValidateRange(1024,65535)][int]$Port=5900,
-    [string]$OldSetup='.\setup-old.exe',
+    [string]$OldSetup='.\setup.exe',
     [string]$Setup='.\setup.exe'
 )
 $ErrorActionPreference='Stop'
@@ -81,7 +81,7 @@ if ($Phase -eq 'Provision') {
         Get-Content $oldLog -Tail 12 -ErrorAction SilentlyContinue
         throw "Old installer did not finish successfully ($($proc.ExitCode))"
     }
-    if ((Get-Version47 $binary) -ne '1.8.4.6') { throw 'Unexpected original WinVNC version' }
+    if ((Get-Version47 $binary) -ne '1.8.4.7') { throw 'Unexpected original WinVNC version' }
     # Remove the two installer-created application rules before any server process starts.
     foreach ($protocol in 'TCP','UDP') {
         & netsh.exe advfirewall firewall delete rule "name=UltraVNC Server $protocol" "program=$binary" | Out-Null
@@ -130,7 +130,7 @@ MaxFPS=5
         if ([datetime]::UtcNow -gt $until) { throw 'WinVNC listener unavailable after provisioning' }
         Start-Sleep -Milliseconds 350
     }
-    Log47 "PASS old WinVNC 1.8.4.6 service PID=$(Assert-Running) listening on 127.0.0.1:$Port"
+    Log47 "PASS old WinVNC 1.8.4.7 service PID=$(Assert-Running) listening on 127.0.0.1:$Port"
     return
 }
 
@@ -298,7 +298,7 @@ try {
         throw 'Could not verify READY-triggered automatic wizard exit'
     }
     [ordered]@{
-        originalPid=$oldPid; updatedPid=$newPid; originalVersion='1.8.4.6'; updatedVersion=(Get-Version47 $binary)
+        originalPid=$oldPid; updatedPid=$newPid; originalVersion='1.8.4.7'; updatedVersion=(Get-Version47 $binary)
         start=$start.ToString('o'); confirmed=$confirmed.ToString('o'); disconnected=$lost.ToString('o')
         phases=$times; filesVerified=$payload.Count; settingsPreserved=$keys.Count; backupVerified=$true
         wizardExited=$wizard.HasExited; finishButton=$finish; additionalClicks=0

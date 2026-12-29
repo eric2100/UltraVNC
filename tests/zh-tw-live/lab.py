@@ -188,48 +188,12 @@ async def scenario(conn):
     keep=spawn(keepalive())
     stamp('Windows host '+socket.gethostname()+' joined the isolated test pair')
     if SERVER:
-        await transfer('prepare')
         await run('upgrade.ps1','-Phase','Provision')
         await send(b'S')
-        stream1=spawn(session(conn,1))
-        await expect(b'C')
-        stamp('Old Viewer session active, starting real remote update')
-        update_error=None
-        try:
-            await run('upgrade.ps1','-Phase','Upgrade')
-        except RuntimeError as exc:
-            # Continue *only* if the actual service is already running the
-            # candidate. Preserve the failure even if later tests pass.
-            await run('upgrade.ps1','-Phase','Inspect')
-            update_error=exc
-        await a.wait_for(stream1,30)
-        if update_error is None:
-            report=json.loads((ROOT/'uvnc-remote-result.json').read_text(encoding='utf-8-sig'))
-            stamp('Remote update results '+json.dumps(report))
-        else: stamp('Remote update validation FAILED. Continuing with independent transfer diagnostics.')
-        verify=spawn(transfer('server'))
-        stream2=spawn(session(conn,2))
-        await send(b'U')
-        await expect(b'R')
-        stamp('Viewer authenticated after service restart')
-        await verify
-        await expect(b'D')
-        await a.wait_for(stream2,30)
-        await send(b'V')
-        await expect(b'K')
     else:
         await run('viewer.ps1')
         await expect(b'S')
-        await viewer_session(conn,1)
-        await expect(b'U')
-        await viewer_session(conn,2)
-        await send(b'D')
-        await expect(b'V')
-        await send(b'K')
-    stamp('PASS new desktop, 90 MiB each way and final small file transfers')
-    await a.sleep(3)
-    await a.wait_for(paste_session(conn), 390)
-    if SERVER and update_error is not None: raise update_error
+    await a.wait_for(paste_session(conn),390)
     keep.cancel()
     await a.sleep(2)
 
