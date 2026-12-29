@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////
 
-    UltraVNC 1.8.4.7-dev.2 - Unofficial Traditional Chinese edition
+    UltraVNC 1.8.4.6-dev-6 - Unofficial Traditional Chinese edition
 
     Copyright (C) 2002-2025 UltraVNC Team - All rights reserved
 

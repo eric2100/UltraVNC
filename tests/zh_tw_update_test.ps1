@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference='Stop'
+$ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 $scriptPath=Join-Path $PSScriptRoot '../installer/zh-tw/Remote-Update.ps1'
 $ast=[Management.Automation.Language.Parser]::ParseFile($scriptPath,[ref]$null,[ref]$null)
@@ -54,31 +54,32 @@ function New-TestRelease([string]$tag, [string[]]$names) {
         })
     }
 }
-$legacyName = 'UltraVNC-1.8.4.7-dev-x64-zh-TW-Enhanced-Setup.exe'
-$buildName = $legacyName.Replace('-dev-', '-dev.2-')
-$second = 'v1.8.4.7-dev.2'
-$first = 'v1.8.4.7-dev.1'
-$legacy = New-TestRelease $first $legacyName
+$first = 'v1.8.4.6-dev-6'
+$second = 'v1.8.4.6-dev-7'
+$buildName = 'UltraVNC-1.8.4.6-dev-7-x64-zh-TW-Enhanced-Setup.exe'
 $current = New-TestRelease $second $buildName
-if ((Find-ForkUpdate $legacy 'v1.8.4.6-dev.5').Name -cne $legacyName) { throw 'Legacy download missing' }
 if ((Find-ForkUpdate $current $first).Name -cne $buildName) { throw 'Revisioned download missing' }
-if ((Find-ForkUpdate $current $second) -or (Find-ForkUpdate $legacy $second)) { throw 'Same or older release offered' }
-$both = New-TestRelease $second @($legacyName, $buildName)
-if ((Find-ForkUpdate $both $first).Name -cne $buildName) { throw 'Expected revisioned asset first' }
-$both.assets[1].digest = 'invalid'
-if (Find-ForkUpdate $both $first) { throw 'Invalid current file fell back to legacy name' }
+if (Find-ForkUpdate $current $second) { throw 'Same release offered' }
+$old = New-TestRelease 'v1.8.4.7-dev.2' 'UltraVNC-1.8.4.7-dev.2-x64-zh-TW-Enhanced-Setup.exe'
+if (Find-ForkUpdate $old $first) { throw 'Incorrect old version numbering offered' }
+$current.assets[0].digest = 'invalid'
+if (Find-ForkUpdate $current $first) { throw 'Invalid asset accepted' }
 if (Find-ForkUpdate (New-TestRelease $second @($buildName, $buildName)) $first) { throw 'Duplicate assets accepted' }
-foreach ($invalid in $buildName.Replace('dev.2','dev.1'), $buildName.Replace('dev.2','dev.02'),
-         $buildName.Replace('dev.2','dev.20'), $buildName.Replace('x64','x86'), ($buildName + '.zip'),
+foreach ($invalid in $buildName.Replace('dev-7','dev-6'), $buildName.Replace('dev-7','dev-07'),
+         $buildName.Replace('dev-7','dev-70'), $buildName.Replace('x64','x86'), ($buildName + '.zip'),
          $buildName.ToLowerInvariant()) {
     if (Find-ForkUpdate (New-TestRelease $second $invalid) $first) { throw "Accepted mismatched file $invalid" }
 }
-foreach ($invalidTag in 'v1.8.4.7-dev.02','v1.08.4.7-dev.2','v1.8.4.7-dev.2-beta') {
-    if (Find-ForkUpdate (New-TestRelease $invalidTag $buildName) $first) { throw "Accepted tag $invalidTag" }
+foreach ($invalidTag in 'v1.8.4.6-dev-07','v1.08.4.6-dev-7','v1.8.4.6-dev-7-beta','v1.8.4.7-dev.2') {
+    if (Get-ForkVersion $invalidTag) { throw "Accepted tag $invalidTag" }
 }
+$current = New-TestRelease $second $buildName
 $current.assets[0].browser_download_url = $current.assets[0].browser_download_url.Replace($second,$first)
 if (Find-ForkUpdate $current $first) { throw 'Download from the wrong tag accepted' }
-$ninth = New-TestRelease 'v1.8.4.7-dev.9' $buildName.Replace('dev.2','dev.9')
-$tenth = New-TestRelease 'v1.8.4.7-dev.10' $buildName.Replace('dev.2','dev.10')
+$ninth = New-TestRelease 'v1.8.4.6-dev-9' $buildName.Replace('dev-7','dev-9')
+$tenth = New-TestRelease 'v1.8.4.6-dev-10' $buildName.Replace('dev-7','dev-10')
 if ((Find-ForkUpdate @($ninth, $tenth) $first).Tag -cne $tenth.tag_name) { throw 'Numeric revision sort failed' }
-Write-Host 'PASS versioned and legacy installer names, tag binding, revision order and invalid asset rejection'
+$stable = New-TestRelease 'v1.8.4.6-1' ($buildName.Replace('-dev-7','-1'))
+if ((Find-ForkUpdate @($tenth,$stable) $first).Tag -cne $stable.tag_name) { throw 'Stable edition must supersede dev' }
+if (Find-ForkUpdate $tenth $stable.tag_name) { throw 'Dev downgrade offered' }
+Write-Host 'PASS new fork tag, numeric revision, stable ordering, old-tag rejection, asset verification'

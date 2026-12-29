@@ -1,4 +1,4 @@
-# UltraVNC 1.8.4.7-dev.2 非官方・流浪翰自製加強版
+# UltraVNC 1.8.4.6-dev-6 非官方・流浪翰自製加強版
 
 這是 [UltraVNC](https://github.com/ultravnc/UltraVNC) 的臺灣繁體中文社群 fork，由流浪翰維護。本版以官方 feature/VeNCryptTLS 的 082f771d 為基底，整合 #448 至 #453 的功能與修正，內含 noVNC 01886846。
 
@@ -26,9 +26,9 @@ Set-Location UltraVNC
 
 將 `innounp.exe` 加入 PATH，或使用 `-InnoUnpacker` 指定完整路徑。Inno Setup 若安裝在其他目錄，以 `-InnoCompiler` 指定 `ISCC.exe`。也可用 `-Dependencies` 指向既有的 vcpkg `x64-windows-static` 目錄。安裝程式預設輸出至 `out/zh-tw/`。建置使用固定的上游 noVNC 子模組，再套用本分支的 noVNC 修正。 [安裝與建置原始碼](installer/zh-tw/)
 
-發布可供自動更新的開發版時，請讓版本尾碼、安裝程式檔名與更新器的標籤一致。例如標籤為 `v1.8.4.7-dev.2` 時，請上傳單一安裝檔 `UltraVNC-1.8.4.7-dev.2-x64-zh-TW-Enhanced-Setup.exe`。更新器會核對版本、下載網址、檔案大小與 SHA-256。
+發布加強版時，基礎版本必須與官方實際發布版本相同，自製版次使用連字號遞增，不得預先提升官方基礎版本。請讓版本尾碼、安裝程式檔名與更新器的標籤一致。例如標籤為 `v1.8.4.6-dev-6` 時，請上傳單一安裝檔 `UltraVNC-1.8.4.6-dev-6-x64-zh-TW-Enhanced-Setup.exe`。更新器會核對版本、下載網址、檔案大小與 SHA-256。
 
-從 1.8.4.7-dev.1 或更早的已發行版本升級時，舊版檢查器只認得未標示開發版次的檔名。請先到 [GitHub Releases](https://github.com/eric2100/UltraVNC/releases) 手動下載新版安裝程式，安裝完成後即可使用新版檢查器。
+從舊版點號命名（包括誤標的 1.8.4.7-dev.1、1.8.4.7-dev.2）升級時，舊版檢查器不認得新的連字號版號。請先到 [GitHub Releases](https://github.com/eric2100/UltraVNC/releases) 手動下載新版安裝程式，安裝完成後即可使用新版檢查器。
 
 ## 授權
 

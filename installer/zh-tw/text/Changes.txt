@@ -1,4 +1,4 @@
-﻿UltraVNC 1.8.4.7-dev.2 - Unofficial Traditional Chinese edition
+﻿UltraVNC 1.8.4.6-dev-6 - Unofficial Traditional Chinese edition
 
 The compact progress panel no longer requests permission on every refresh. This could interrupt direct file pastes and drag-and-drop transfers.
 

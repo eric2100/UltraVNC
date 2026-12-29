@@ -6,7 +6,7 @@ def read(name):
     return (root/name).read_text(encoding='utf-8-sig')
 v=read('common/versionServerViewer.inc')
 base='.'.join(re.search(r'#define\s+APS_'+x+r'NUMBER\s+(\d+)',v)[1] for x in ('MAJOR','MINOR','BUILD','MODIFICATION'))
-suffix=re.search(r'#define\s+APS_VIEWER_VERSION_SUFFIX\s+"(-dev\.\d+)"',v)
+suffix=re.search(r'#define\s+APS_VIEWER_VERSION_SUFFIX\s+"(-dev-\d+)"',v)
 assert suffix, 'Viewer development suffix is missing'
 full=base+suffix[1]
 if len(sys.argv)>1: assert full==sys.argv[1]

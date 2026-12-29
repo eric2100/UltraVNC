@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 $env:PSModulePath = [IO.Path]::Combine($PSHOME, 'Modules')
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$installedTag = 'v1.8.4.7-dev.2'
+$installedTag = 'v1.8.4.6-dev-6'
 $repoUrl = 'https://github.com/eric2100/UltraVNC'
 $releaseApi = 'https://api.github.com/repos/eric2100/UltraVNC/releases?per_page=100'
 $settingsKey = 'HKCU:\Software\UltraVNC\TraditionalChineseUpdate'
@@ -38,10 +38,10 @@ $messages = if ($TraditionalChinese) {
 function Get-ForkVersion {
     param([string]$Tag)
 
-    if ($Tag -cmatch '\Av(?<base>[0-9]{1,5}(\.[0-9]{1,5}){3})-dev\.(?<revision>[1-9][0-9]{0,8})\z') {
+    if ($Tag -cmatch '\Av(?<base>[0-9]{1,5}(\.[0-9]{1,5}){3})(?<dev>-dev)?-(?<revision>[1-9][0-9]{0,8})\z') {
         $base = [version]$Matches.base
         if ($base.ToString() -cne $Matches.base) { return }
-        [pscustomobject]@{ Base = $base; Revision = [int]$Matches.revision }
+        [pscustomobject]@{ Base = $base; Stable = -not $Matches.ContainsKey('dev'); Revision = [int]$Matches.revision }
     }
 }
 
@@ -54,19 +54,14 @@ function Find-ForkUpdate {
         if (-not $release -or $release.draft) { continue }
         $version = Get-ForkVersion $release.tag_name
         if (-not $version -or $version.Base -lt $installed.Base -or
-            ($version.Base -eq $installed.Base -and $version.Revision -le $installed.Revision)) { continue }
+            ($version.Base -eq $installed.Base -and ($version.Stable -lt $installed.Stable -or
+                ($version.Stable -eq $installed.Stable -and $version.Revision -le $installed.Revision)))) { continue }
 
-        # Only fall back to the old name when the exact revisioned asset is absent.
-        $assetName = "UltraVNC-$($version.Base)-dev.$($version.Revision)-x64-zh-TW-Enhanced-Setup.exe"
+        # Match the full canonical tag; never select obsolete dot-suffix releases.
+        $assetName = "UltraVNC-$($release.tag_name.Substring(1))-x64-zh-TW-Enhanced-Setup.exe"
         $matchesByName = @($release.assets | Where-Object {
             $_ -and [string]::Equals($_.name, $assetName, [StringComparison]::Ordinal)
         })
-        if ($matchesByName.Count -eq 0) {
-            $assetName = "UltraVNC-$($version.Base)-dev-x64-zh-TW-Enhanced-Setup.exe"
-            $matchesByName = @($release.assets | Where-Object {
-                $_ -and [string]::Equals($_.name, $assetName, [StringComparison]::Ordinal)
-            })
-        }
         if ($matchesByName.Count -ne 1) { continue }
         $asset = $matchesByName[0]
         $download = "$repoUrl/releases/download/$($release.tag_name)/$assetName"
@@ -75,12 +70,12 @@ function Find-ForkUpdate {
             $asset.size -gt 0 -and $asset.size -le 128MB -and
             $asset.PSObject.Properties['digest'] -and $asset.digest -cmatch '\Asha256:[a-fA-F0-9]{64}\z') {
             [pscustomobject]@{
-                Tag = $release.tag_name; Base = $version.Base; Revision = $version.Revision
+                Tag = $release.tag_name; Base = $version.Base; Stable = $version.Stable; Revision = $version.Revision
                 Name = $assetName; Url = $download; Size = [long]$asset.size; Hash = $asset.digest.Substring(7)
             }
         }
     }
-    $candidates | Sort-Object Base, Revision -Descending | Select-Object -First 1
+    $candidates | Sort-Object Base, Stable, Revision -Descending | Select-Object -First 1
 }
 
 function Save-ForkAsset {
