@@ -59,9 +59,8 @@ function Get-UpdateTarget {
     $serverExe = $Matches.exe
     $oldVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($serverExe)
     $installedVersion = [version]::new($oldVersion.FileMajorPart, $oldVersion.FileMinorPart, $oldVersion.FileBuildPart, $oldVersion.FilePrivatePart)
-    # Permit migration only from the two previously misnumbered editions, never from an arbitrary newer official server.
-    $legacyEdition = $installedVersion -eq [version]'1.8.4.7' -and $oldVersion.ProductVersion -cin @('1.8.4.7-dev.1','1.8.4.7-dev.2')
-    if ($installedVersion -gt [version]'1.8.4.6' -and -not $legacyEdition) { throw '這台電腦已安裝更新的 UltraVNC 伺服器。' }
+    # Reject a newer server; older compatible releases may be migrated.
+    if ($installedVersion -gt [version]'1.8.4.8') { throw '這台電腦已安裝更新的 UltraVNC 伺服器。' }
 
     $service = Get-Service -Name uvnc_service
     if ($service.Status -notin 'Running', 'Stopped') { throw "服務狀態為 $($service.Status)，請稍候再試。" }
@@ -246,7 +245,7 @@ function Install-RemoteUpdate {
         Write-Host '檔案更新完成，正在啟動 UltraVNC 服務。'
         $service.Start()
         Confirm-UpdateService $target $expectedPorts
-        Write-Host "已更新至 1.8.4.6-dev-7，服務正在執行。備份：$backup"
+        Write-Host "已更新至 1.8.4.8-1，服務正在執行。備份：$backup"
     } catch {
         $updateError = $_
         if ($restartService) {
