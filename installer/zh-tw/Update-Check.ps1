@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 $env:PSModulePath = [IO.Path]::Combine($PSHOME, 'Modules')
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$installedTag = 'v1.8.4.6-dev-6'
+$installedTag = 'v1.8.4.6-dev-7'
 $repoUrl = 'https://github.com/eric2100/UltraVNC'
 $releaseApi = 'https://api.github.com/repos/eric2100/UltraVNC/releases?per_page=100'
 $settingsKey = 'HKCU:\Software\UltraVNC\TraditionalChineseUpdate'

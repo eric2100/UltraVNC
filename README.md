@@ -1,6 +1,6 @@
-# UltraVNC 1.8.4.6-dev-6 非官方・流浪翰自製加強版
+# UltraVNC 1.8.4.6-dev-7 非官方・流浪翰自製加強版
 
-這是 [UltraVNC](https://github.com/ultravnc/UltraVNC) 的臺灣繁體中文社群 fork，由流浪翰維護。本版以官方 feature/VeNCryptTLS 的 082f771d 為基底，整合 #448 至 #453 的功能與修正，內含 noVNC 01886846。
+這是 [UltraVNC](https://github.com/ultravnc/UltraVNC) 的臺灣繁體中文社群 fork，由流浪翰維護。本版合併官方原始碼 commit [0999295](https://github.com/ultravnc/UltraVNC/tree/099929594d3e14b1472c4d2dba1fbe9506275f1e)（上游開發原始碼標示 1.8.4.8，尚非官方公開發行版），保留既有加強版修正，內含 noVNC c957d1b4。發布基礎版本仍為官方已公開的 1.8.4.6-dev。
 
 ## 內容
 
@@ -24,9 +24,9 @@ Set-Location UltraVNC
 .\installer\zh-tw\Build.ps1 -OfficialSetup C:\Downloads\UltraVNC_1846-dev_x64_Setup.exe -VcpkgRoot C:\vcpkg
 ```
 
-將 `innounp.exe` 加入 PATH，或使用 `-InnoUnpacker` 指定完整路徑。Inno Setup 若安裝在其他目錄，以 `-InnoCompiler` 指定 `ISCC.exe`。也可用 `-Dependencies` 指向既有的 vcpkg `x64-windows-static` 目錄。安裝程式預設輸出至 `out/zh-tw/`。建置使用固定的上游 noVNC 子模組，再套用本分支的 noVNC 修正。 [安裝與建置原始碼](installer/zh-tw/)
+將 `innounp.exe` 加入 PATH，或使用 `-InnoUnpacker` 指定完整路徑。Inno Setup 若安裝在其他目錄，以 `-InnoCompiler` 指定 `ISCC.exe`。也可用 `-Dependencies` 指向既有的 vcpkg `x64-windows-static` 目錄。安裝程式預設輸出至 `out/zh-tw/`。建置使用固定的上游 noVNC 子模組。 [安裝與建置原始碼](installer/zh-tw/)
 
-發布加強版時，基礎版本必須與官方實際發布版本相同，自製版次使用連字號遞增，不得預先提升官方基礎版本。請讓版本尾碼、安裝程式檔名與更新器的標籤一致。例如標籤為 `v1.8.4.6-dev-6` 時，請上傳單一安裝檔 `UltraVNC-1.8.4.6-dev-6-x64-zh-TW-Enhanced-Setup.exe`。更新器會核對版本、下載網址、檔案大小與 SHA-256。
+發布加強版時，基礎版本必須與官方實際發布版本相同，自製版次使用連字號遞增，不得預先提升官方基礎版本。請讓版本尾碼、安裝程式檔名與更新器的標籤一致。例如標籤為 `v1.8.4.6-dev-7` 時，請上傳單一安裝檔 `UltraVNC-1.8.4.6-dev-7-x64-zh-TW-Enhanced-Setup.exe`。更新器會核對版本、下載網址、檔案大小與 SHA-256。
 
 從舊版點號命名（包括誤標的 1.8.4.7-dev.1、1.8.4.7-dev.2）升級時，舊版檢查器不認得新的連字號版號。請先到 [GitHub Releases](https://github.com/eric2100/UltraVNC/releases) 手動下載新版安裝程式，安裝完成後即可使用新版檢查器。
 
@@ -107,7 +107,11 @@ PcHelpWare and uvnc2me are not RFB compatible.
 
 #### Viewer file paste
 
+Drop files or folders from one local Explorer directory onto the connected Viewer to copy them. A drop is a one-time send gesture. It does not enable Ctrl+V or replace the clipboard. The destination is the foreground Explorer folder on the remote PC, regardless of the pointer position. If the Viewer cannot identify the folder, select it in File Transfer. Windows may block drops from a non-elevated Explorer to an elevated Viewer.
+
 Copy files or folders in one local Explorer directory and use the Viewer's Clipboard menu to paste them. Direct Ctrl+V requires explicit opt-in for each connection. The remote folder is detected only when the peer negotiates the UltraVNC file-transfer capability. Service mode requires file-transfer user impersonation and a logged-in user's token; with impersonation disabled you must choose the remote folder manually. If Explorer is unavailable, hangs, has multiple tabs sharing the foreground window (Windows 11), or the target is outside the configured file-transfer root, choose the destination manually. Normal file-transfer permissions and overwrite prompts still apply.
+
+With direct Ctrl+V enabled, a small progress window appears in the lower-right corner of the Viewer's monitor. Click it to open File Transfer for details or cancellation. If a destination cannot be resolved or the transfer needs attention, the full dialog is shown. The Clipboard menu still opens File Transfer for manual review.
 
 ---
 

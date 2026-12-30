@@ -1,4 +1,6 @@
-﻿UltraVNC 1.8.4.6-dev-6 - Unofficial Traditional Chinese edition
+﻿UltraVNC 1.8.4.6-dev-7 - Unofficial Traditional Chinese edition
+
+Merged upstream development commit 0999295 (source version 1.8.4.8, not a published upstream release), including recording, remote printing, file transfer and noVNC changes, while retaining the enhanced edition fixes.
 
 The compact progress panel no longer requests permission on every refresh. This could interrupt direct file pastes and drag-and-drop transfers.
 
