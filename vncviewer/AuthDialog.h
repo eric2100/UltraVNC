@@ -11,7 +11,7 @@
 
 #pragma once
 
-enum DialogType{dtUserPass, dtPass, dtUserPassNotEncryption, dtPassUpgrade, dtUserPassRSA, dtPassRSA, dtUserToken};
+enum DialogType{dtUserPass, dtPass, dtUserPassNotEncryption, dtPassUpgrade, dtUserPassRSA, dtPassRSA, dtUserToken, dtUserPassSecure};
 
 class AuthDialog  
 {

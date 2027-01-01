@@ -35,6 +35,7 @@ AuthDialog::AuthDialog()
 
 AuthDialog::~AuthDialog()
 {
+	SecureZeroMemory(m_passwd, sizeof(m_passwd));
 }
 
 void AuthDialog::SetStatusWindow(HWND hwndStatus, const wchar_t* className)
@@ -69,6 +70,7 @@ int AuthDialog::DoDialog(DialogType dialogType, TCHAR IN_host[MAX_HOST_NAME_LEN]
 	switch (dialogType)
 	{
 	case dtUserPass:
+	case dtUserPassSecure:
 		result = DialogBoxParam(m_hInstResDLL, DIALOG_MAKEINTRESOURCE(IDD_AUTH_DIALOG), NULL, (DLGPROC)DlgProc, (LONG_PTR)this);
 		break;
 	case dtPass:
@@ -118,7 +120,13 @@ BOOL CALLBACK AuthDialog::DlgProc(  HWND hwnd,  UINT uMsg,
 
 			_this = (AuthDialog *) lParam;
 			
-			if (_this->dialogType == dtUserPassRSA)
+			if (_this->dialogType == dtUserPassSecure) {
+				// Argon2id enrollment permits up to 128 printable ASCII characters.
+				Edit_LimitText(GetDlgItem(hwnd, IDC_PASSWD_EDIT), 128);
+				// Never offer legacy saved credentials on the pinned secure path.
+				ShowWindow(GetDlgItem(hwnd, IDC_SAVE_PASSWORD), SW_HIDE);
+				EnableWindow(GetDlgItem(hwnd, IDC_SAVE_PASSWORD), FALSE);
+			} else if (_this->dialogType == dtUserPassRSA)
 				Edit_LimitText(GetDlgItem(hwnd, IDC_PASSWD_EDIT), 256);
 			else if (_this->dialogType == dtUserToken)
 				Edit_LimitText(GetDlgItem(hwnd, IDC_PASSWD_EDIT), 64);
@@ -148,7 +156,8 @@ BOOL CALLBACK AuthDialog::DlgProc(  HWND hwnd,  UINT uMsg,
 					_this->m_domain, 256);
 				res= GetDlgItemTextA( hwnd,  IDD_USER_NAME,
 					_this->m_user, 256);
-				_this->m_savePassword = (IsDlgButtonChecked(hwnd, IDC_SAVE_PASSWORD) == BST_CHECKED);
+				_this->m_savePassword = _this->dialogType != dtUserPassSecure &&
+					(IsDlgButtonChecked(hwnd, IDC_SAVE_PASSWORD) == BST_CHECKED);
 				
 				EndDialog(hwnd, TRUE);
 

@@ -950,7 +950,7 @@ void ClientConnection::AuthVeNCrypt()
 			{
 				AuthDialog ad;
 				ad.SetStatusWindow(m_hwndStatus, m_opts->m_ClassName);
-				if (!ad.DoDialog(dtUserPass, m_host, m_port))
+				if (!ad.DoDialog(EnhancedPin().empty() ? dtUserPass : dtUserPassSecure, m_host, m_port))
 					throw CancelException(ViewerText(IDS_L54).c_str());
 				strcpy_s(_tlsUser, 256, ad.m_user);
 				strcpy_s(_tlsPasswd, 256, ad.m_passwd);
