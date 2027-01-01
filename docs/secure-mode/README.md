@@ -30,7 +30,9 @@
 
 兩台獨立 Windows 主機以臨時憑證、拋棄式帳號和實際 Viewer、WinVNC 服務驗證。安全登入成功、指紋錯誤拒絕、密碼錯誤拒絕、僅傳統模式時拒絕降級、兩端手動還原傳統登入成功。原始測試程式直接呼叫註冊與連線介面；另在 [observer 雙機權限測試](https://github.com/eric2100/UltraVNC/actions/runs/53176488598) 與 [擴充剪貼簿及檔案指令](https://github.com/eric2100/UltraVNC/actions/runs/53177210688) 中，使用原候選安裝包實際驗證 operator 可操作且 observer 的鍵鼠／剪貼簿寫入／建立目錄遭伺服器拒絕，畫面仍可取得；這不代表 observer 無法讀取伺服器剪貼簿，也未驗證所有其他 RFB 擴充。
 
-完整 GUI 候選會另驗證已安裝的密碼設定及指紋啟動腳本，以及 128 字元原生登入對話框。腳本的舊版檢查只用於避免選錯檔案，不能驗證程式來源。
+[完整 GUI 候選建置](https://github.com/eric2100/UltraVNC/actions/runs/53177501171)（原始碼 `3bad686c6528b6ee63ddede938a2da2435bb7669`）的 Server/Viewer 編譯、各自安裝、18 個更新資產 SHA-256、繁中／英文表單自測及更新頻道驗證均通過。[測試安裝包 artifact](https://github.com/eric2100/UltraVNC/actions/runs/53177501171/artifacts/18417700564) ZIP SHA-256：`767f581655fc751c841e82808fb34ce857bd184803c3e394b8db932449328f99`。
+
+[兩台 Windows Server 2025 完整候選驗收](https://github.com/eric2100/UltraVNC/actions/runs/53178350664) 兩個工作均通過，驗證已安裝的密碼設定腳本可註冊 20 字元 operator 及 128 字元 observer；以已安裝的指紋啟動腳本開啟實際 Viewer 原生登入視窗，驗證 128 字元上限、停用儲存密碼控制，登入成功且取得桌面。operator 鍵鼠、剪貼簿與目錄建立正對照通過，observer 以直接 RFB 命令嘗試仍無法寫入，前後各取得 3,145,728 bytes framebuffer；錯誤密碼、錯誤 pin、禁止降級、手動傳統模式登入均重測通過。Server 圖形視窗自測及其實際註冊腳本通過，但尚未模擬圖形視窗點儲存、系統 UAC 的完整手動操作；也未實測實體 Windows 工作站。腳本的舊版檢查只用於避免選錯檔案，不能驗證程式來源。
 
 若在隔離實驗室缺少憑證，可在 Server 的系統管理員 PowerShell 先執行以下指令，自行替換測試機名稱。請妥善保護私鑰。
 ```powershell
