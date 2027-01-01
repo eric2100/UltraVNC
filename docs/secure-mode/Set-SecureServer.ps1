@@ -9,6 +9,7 @@ $ErrorActionPreference='Stop'
 if (![Environment]::Is64BitProcess) {throw 'Use 64-bit PowerShell'}
 $Server=(Resolve-Path -LiteralPath $Server).Path
 if ((Split-Path $Server -Leaf) -ine 'winvnc.exe') {throw 'Select winvnc.exe from the secure build'}
+if (![Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($Server)).Contains('-enroll-operator')) { throw 'This Server lacks Argon2id enrollment support' }
 $cert=Get-Item "Cert:\LocalMachine\My\$Thumbprint"
 if (!$cert.HasPrivateKey -or $cert.NotAfter -le (Get-Date) -or $cert.NotBefore -gt (Get-Date)) {throw 'Valid server certificate with a private key required'}
 $key='HKLM:\SOFTWARE\UltraVNC\EnhancedArgon2'

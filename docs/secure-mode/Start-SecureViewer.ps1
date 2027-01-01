@@ -6,6 +6,8 @@ param(
 $ErrorActionPreference='Stop'
 $exe=(Resolve-Path -LiteralPath $Viewer).Path
 if ((Split-Path $exe -Leaf) -ine 'vncviewer.exe') {throw 'Select vncviewer.exe from the secure build'}
+# Reject older binaries which would ignore the required pin.
+if (![Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe)).Contains('UVNC_REQUIRED_CERT_SHA256')) { throw 'This Viewer lacks required certificate pin support' }
 $start=[Diagnostics.ProcessStartInfo]::new($exe,$Endpoint)
 $start.UseShellExecute=$false
 $start.EnvironmentVariables['UVNC_REQUIRED_CERT_SHA256']=$Pin

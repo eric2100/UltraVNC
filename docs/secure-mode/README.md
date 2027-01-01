@@ -12,3 +12,15 @@
 ```
 
 安全模式限制為 VeNCrypt X509-Plain，使用 libsodium Argon2id，64 MiB、3 次迭代。密碼驗證資料存於 HKLM\SOFTWARE\UltraVNC\EnhancedArgon2。每個 Server 程序載入一次。請限制登錄機碼存取權並保護安裝目錄。原有傳統密碼仍保留。若需手動還原，先在本機停止服務、備份此機碼，再由管理員將此機碼重新命名，確認原傳統密碼有效後重啟。不要將未支援此模式的版本覆蓋安裝。
+
+## 測試資料
+
+[安裝包建置](https://github.com/eric2100/UltraVNC/actions/runs/53123509926) · [Windows Server 2025 雙機登入](https://github.com/eric2100/UltraVNC/actions/runs/53124514970)
+
+兩台獨立 Windows 主機以臨時憑證、拋棄式帳號和實際 Viewer、WinVNC 服務驗證。安全登入成功、指紋錯誤拒絕、密碼錯誤拒絕、僅傳統模式時拒絕降級、兩端手動還原傳統登入成功。測試程式直接呼叫註冊與連線介面，未涵蓋此處的互動腳本或 observer 權限。腳本的舊版檢查只用於避免選錯檔案，不能驗證程式來源。
+
+若在隔離實驗室缺少憑證，可在 Server 的系統管理員 PowerShell 先執行以下指令，自行替換測試機名稱。請妥善保護私鑰。
+```powershell
+$cert = New-SelfSignedCertificate -DnsName 'server.example.org' -CertStoreLocation Cert:\LocalMachine\My -KeyAlgorithm RSA -KeyLength 2048 -KeySpec KeyExchange -Provider 'Microsoft RSA SChannel Cryptographic Provider'
+$cert.Thumbprint
+```
