@@ -701,6 +701,7 @@ static bool GetCertificateThumbprint(PCCERT_CONTEXT pCert, TCHAR *hex, int hexsi
 	return true;
 }
 
+#include "PinnedViewer.h"
 void ClientConnection::AuthVeNCrypt()
 {
 	int version, temp, size, subType;
@@ -739,7 +740,8 @@ void ClientConnection::AuthVeNCrypt()
 		ReadExact((char *)&temp, 4);
 		{
 			temp = Swap32IfLE(temp);
-			// Prefer SASL subtypes (X509SASL > others) so an updated viewer
+			if (!EnhancedPin().empty() && temp != secTypeX509Plain) continue;
+            // Prefer SASL subtypes (X509SASL > others) so an updated viewer
 			// uses SCRAM(-PLUS) when the server offers it; servers that don't
 			// list SASL keep the previous first-supported-wins behaviour.
 			// Anonymous TLS* subtypes (257-259, 264, 266) are not supported:
@@ -806,7 +808,18 @@ void ClientConnection::AuthVeNCrypt()
 			ReadExact((char *)inbuf.GetTail(), size);
 			inbuf.size += size;
 		}
-		if (!session.ValidateRemoteCertificate())
+		if (!EnhancedPin().empty()) {
+            BYTE digest[32] = {};
+            DWORD cb=sizeof(digest);
+            auto cert=session.pRemoteCert;
+            if (!cert || CertVerifyTimeValidity(nullptr,cert->pCertInfo)!=0 ||
+                !CertGetCertificateContextProperty(cert,CERT_SHA256_HASH_PROP_ID,digest,&cb) || cb!=32)
+                throw WarningException(L"Secure mode: invalid or expired TLS certificate");
+            char actual[65] = {};
+            for (unsigned i=0;i<32;++i) sprintf_s(actual+i*2,3,"%02X",digest[i]);
+            if (_stricmp(actual,EnhancedPin().c_str()))
+                throw WarningException(L"Secure mode: TLS certificate pin mismatch");
+        } else if (!session.ValidateRemoteCertificate())
 		{
 			TCHAR key[MAX_HOST_NAME_LEN];
 			_stprintf_s(key, MAX_HOST_NAME_LEN, _T("%s:%d"), m_host, m_port);

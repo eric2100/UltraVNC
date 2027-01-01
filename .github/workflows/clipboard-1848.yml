@@ -1,7 +1,8 @@
-name: Build zh-TW Server and Viewer channel preview
+name: Build zh-TW Argon2id TLS preview
 on:
   push:
-    branches: [qa/viewer-update-1848]
+    branches: [qa/argon2id-secure-1848]
+    paths-ignore: ['tests/zh-tw-live/**', '.github/workflows/windows-live.yml', 'docs/**']
 permissions:
   contents: read
 jobs:
@@ -73,7 +74,7 @@ jobs:
           }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: UpdateChannels-1.8.4.8-2
+          name: ArgonTest-1.8.4.8-2
           path: out/zh-tw/*Setup.exe
           if-no-files-found: error
           retention-days: 14

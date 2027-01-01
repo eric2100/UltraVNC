@@ -243,7 +243,9 @@ bool VeNCryptAuth::Authenticate(std::string& outFailureMessage)
     // installed it takes precedence over the token validator DLL.
     if (m_chosenType == secTypeX509Plain && PlainAuthCallback)
     {
-        if (!PlainAuthCallback(username, token, outFailureMessage))
+        const bool accepted = PlainAuthCallback(username, token, outFailureMessage);
+        if (!token.empty()) SecureZeroMemory(&token[0],token.size());
+        if (!accepted)
         {
             vnclog.Print(LL_CONNERR, VNCLOG("VeNCrypt: plain auth failed: %s\n"), outFailureMessage.c_str());
             return false;
@@ -326,11 +328,18 @@ bool VeNCryptAuth::ReadClientVersion()
     return SendU8(0x00); // OK
 }
 
+#include "ArgonPolicy.h"
 bool VeNCryptAuth::SendSubTypes()
 {
     // Offer one versioned private token subtype plus standard VeNCrypt types.
     // Session-token support is negotiated inside subtype 300, not by consuming
     // another private subtype number.
+    if (EnhancedAuth::policy().enabled) {
+        m_offeredCount=1;
+        m_offeredTypes[0]=secTypeX509Plain;
+        CARD32 only=Swap32IfLE(secTypeX509Plain);
+        return SendU8(1) && SendExact((char*)&only,sizeof(only));
+    }
     CARD32 subTypes[9];
     int n = 0;
 
@@ -420,7 +429,13 @@ bool VeNCryptAuth::PerformTLSHandshake(std::string& outFailureMessage)
 
     bool certOk = false;
     const char* thumbprint = settings->getVeNCryptTLSCertThumbprint();
-    if (thumbprint && thumbprint[0])
+    if (EnhancedAuth::policy().enabled) {
+        thumbprint=EnhancedAuth::policy().fingerprint;
+        if (strlen(thumbprint)!=40 || !m_tls.LoadCertByThumbprint(thumbprint)) {
+            outFailureMessage="Configured TLS certificate unavailable"; return false;
+        }
+        certOk=true;
+    } else if (thumbprint && thumbprint[0])
         certOk = m_tls.LoadCertByThumbprint(thumbprint);
     if (!certOk)
     {
@@ -539,6 +554,7 @@ bool VeNCryptAuth::ReadCredentials(std::string& outUsername, std::string& outTok
         return false;
     tokenBuf[tokenLen] = '\0';
 
+    if (EnhancedAuth::policy().enabled && (memchr(userBuf.data(),0,userLen) || memchr(tokenBuf.data(),0,tokenLen))) return false;
     outUsername = userBuf.data();
     outToken = tokenBuf.data();
     return true;

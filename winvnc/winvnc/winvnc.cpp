@@ -444,10 +444,13 @@ void extractConfig(char* szCmdLine)
 
 // WinMain parses the command line and either calls the main App
 // routine or, under NT, the main service routine.
+#include "ArgonPolicy.h"
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLine2, int iCmdShow)
 {
 	SetDllDirectory(TEXT(""));
 	SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
+	if (!_stricmp(szCmdLine2,"-enroll-operator")) return EnhancedAuth::enroll("operator");
+	if (!_stricmp(szCmdLine2,"-enroll-observer")) return EnhancedAuth::enroll("observer");
 	if (_stricmp(szCmdLine2, "-explorer-target") == 0)
 		return FilePaste::WriteForegroundDirectory();
 	settings = SettingsManager::getInstance();

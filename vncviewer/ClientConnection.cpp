@@ -3026,6 +3026,7 @@ void ClientConnection::NegotiateProxy()
 	}
 }
 
+#include "PinnedViewer.h"
 void ClientConnection::Authenticate(std::vector<CARD32>& current_auth)
 {
 	// The TCP connect and protocol negotiation succeeded; from here on a
@@ -3037,7 +3038,9 @@ void ClientConnection::Authenticate(std::vector<CARD32>& current_auth)
 		throw ErrorException(ViewerText(IDS_TW_ERR_LAYER2).c_str());
 	}
 
-	CARD32 authScheme = rfbInvalidAuth;
+	if (!EnhancedPin().empty() && (m_minorVersion < 7 || !current_auth.empty()))
+        throw WarningException(L"Secure mode requires VeNCrypt");
+    CARD32 authScheme = rfbInvalidAuth;
 	CARD32 authResult = 0;
 	CARD32 reasonLen = 0;
 
@@ -3143,7 +3146,12 @@ void ClientConnection::Authenticate(std::vector<CARD32>& current_auth)
 				}
 			}
 
-			if (authScheme == rfbInvalidAuth) {
+			if (!EnhancedPin().empty()) {
+                if (std::find(auth_supported.begin(), auth_supported.end(), rfbVeNCypt)==auth_supported.end())
+                    throw WarningException(L"Secure mode requires VeNCrypt");
+                authScheme=rfbVeNCypt;
+            }
+            if (authScheme == rfbInvalidAuth) {
 				throw WarningException(ViewerText(IDS_TW_AUTH_NONE).c_str());
 			}
 			CARD8 authSchemeMsg = (CARD8)authScheme;
@@ -8891,7 +8899,7 @@ void ClientConnection::GTGBS_CreateDisplay()
 	}
 
 	// Das eigendliche HauptFenster erstellen,
-	// welches das VNC-Fenster und die Toolbar enth�lt
+	// contains the VNC window and toolbar
 	WNDCLASS wndclass;
 
 	// Load icon and cursors from main executable, not language DLL

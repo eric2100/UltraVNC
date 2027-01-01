@@ -57,6 +57,7 @@
 #include "vncauth.h"
 #include "RSAAESAuth.h"
 
+#include "ArgonPolicy.h"
 #include <sodium.h> // For X25519 key exchange (MS-Logon III)
 
 #ifdef _VCPKG
@@ -1326,7 +1327,9 @@ vncClientThread::InitAuthenticate()
 		SendConnFailed("Your connection has been rejected to many attempts.");
 		return FALSE;
 	}
-	if (!CheckEmptyPasswd()) return FALSE;
+	if (EnhancedAuth::policy().enabled) {
+        if (m_minor < 7 || m_ms_logon || settings->getVeNCryptRequireChannelBinding()) return FALSE;
+    } else if (!CheckEmptyPasswd()) return FALSE;
 	if (!CheckLoopBack()) return FALSE;
 
 	// Refuse new connections before authentication when the server is full.
@@ -1568,7 +1571,8 @@ BOOL vncClientThread::AuthenticateClient(std::vector<CARD8>& current_auth, bool 
 
 	// adzm 2010-09 - Send the auths
 	{
-		CARD8 authCount = (CARD8)auth_types.size();
+		if (EnhancedAuth::policy().enabled) auth_types.assign(1, rfbVeNCypt);
+    CARD8 authCount = (CARD8)auth_types.size();
 		if (!m_socket->SendExactQueue((const char*)&authCount, sizeof(authCount)))
 			return FALSE;
 
@@ -1596,7 +1600,8 @@ BOOL vncClientThread::AuthenticateClient(std::vector<CARD8>& current_auth, bool 
 	bool auth_type_valid = std::find(auth_types.begin(), auth_types.end(), auth_accepted) != auth_types.end();
 	bool is_mslogonii_fallback = (m_ms_logon && auth_accepted == rfbUltraVNC_MsLogonIIAuth);
 
-	if (!auth_type_valid && !is_mslogonii_fallback) {
+	if (EnhancedAuth::policy().enabled && auth_accepted != rfbVeNCypt) return FALSE;
+    if (!auth_type_valid && !is_mslogonii_fallback) {
 		return FALSE;
 	}
 
@@ -2566,6 +2571,16 @@ BOOL vncClientThread::AuthVeNCrypt(std::string& auth_message)
 	// secTypeX509Plain carries user+password: validate via MS-Logon when
 	// enabled, otherwise against the VNC / view-only passwords (same as RA2).
 	auth->PlainAuthCallback = [this](const std::string& user, const std::string& pass, std::string& msg) {
+        if (EnhancedAuth::policy().enabled) {
+            bool view=false;
+            if (!EnhancedAuth::policy().verify(user,pass,view)) { msg="Authentication failed"; return false; }
+            if (view) {
+                m_client->EnableKeyboard(false);
+                m_client->EnablePointer(false);
+                m_client->EnableGii(false);
+            }
+            return true;
+        }
 		if (m_ms_logon)
 		{
 			int result = CheckUserGroupPasswordUni((char*)user.c_str(), (char*)pass.c_str(),
