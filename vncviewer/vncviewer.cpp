@@ -17,6 +17,7 @@
 #include "Exception.h"
 #include "display.h"
 #include <shlobj.h>
+#include <string>
 /*#ifdef _INTERNALLIB
 #pragma comment(lib, "zlibstat.lib")
 #pragma comment(lib, "zip32.lib")
@@ -354,6 +355,43 @@ static BOOL read_reg_string(HKEY key, LPCTSTR sub_key, LPCTSTR val_name, LPBYTE 
 #pragma comment(lib, "C:/DATA/crash/crashrpt/lib/x64/CrashRpt1403")
 #endif
 #endif
+
+// Only an installed copy may launch the updater. Never run a script from
+// a portable Viewer's directory or from the caller's working directory.
+static void CheckInstalledViewerUpdate()
+{
+	if (IsUserAnAdmin()) return;
+	wchar_t module[MAX_PATH] = {}, dir[MAX_PATH] = {}, system[MAX_PATH] = {};
+	DWORD size = sizeof(dir), type = 0;
+	HKEY key = nullptr;
+	if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,
+		L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Ultravnc2_is1",
+		0, KEY_QUERY_VALUE | KEY_WOW64_64KEY, &key) != ERROR_SUCCESS) return;
+	const LONG result = RegQueryValueExW(key, L"InstallLocation", nullptr, &type,
+		reinterpret_cast<BYTE*>(dir), &size);
+	RegCloseKey(key);
+	if (result != ERROR_SUCCESS || type != REG_SZ || !dir[0] || size >= sizeof(dir)) return;
+	const DWORD n = GetModuleFileNameW(nullptr, module, MAX_PATH);
+	const UINT len = GetSystemDirectoryW(system, MAX_PATH);
+	if (!n || n >= MAX_PATH || !len || len >= MAX_PATH) return;
+	std::wstring root(dir);
+	if (root.back() != L'\\') root += L'\\';
+	if (_wcsicmp(module, (root + L"vncviewer.exe").c_str())) return;
+	const std::wstring script = root + L"Update-Check.ps1";
+	if (GetFileAttributesW(script.c_str()) == INVALID_FILE_ATTRIBUTES) return;
+	const std::wstring exe = std::wstring(system) + L"\\WindowsPowerShell\\v1.0\\powershell.exe";
+	std::wstring cmd = L"\"" + exe + L"\" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File \"" +
+		script + L"\" -Mode Automatic";
+	if (PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE) cmd += L" -TraditionalChinese";
+	STARTUPINFOW startup = {};
+	startup.cb = sizeof(startup);
+	PROCESS_INFORMATION process = {};
+	if (CreateProcessW(exe.c_str(), &cmd[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
+		nullptr, system, &startup, &process)) {
+		CloseHandle(process.hThread);
+		CloseHandle(process.hProcess);
+	}
+}
 
 int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR szCmdLine, int nCmdShow)
 {
@@ -803,6 +841,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR szCmdLin
 
 	// The state of the application as a whole is contained in the one app object
 		VNCviewerApp32 app(hInstance, szCmdLine);
+		if (szCmdLine && !*szCmdLine && !app.m_options.m_listening)
+			CheckInstalledViewerUpdate();
 
     console = app.m_options.m_logToConsole;
 

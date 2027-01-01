@@ -86,6 +86,10 @@ Name: fr; MessagesFile: compiler:Languages\french.isl
 Name: it; MessagesFile: compiler:Languages\italian.isl
 
 [CustomMessages]
+zhtw.CheckEnhanced=檢查 UltraVNC 更新
+en.CheckEnhanced=Check for UltraVNC updates
+zhtw.ConfigureEnhanced=UltraVNC 自動更新設定
+en.ConfigureEnhanced=UltraVNC automatic update settings
 zhtw.RepeaterName=UltraVNC 中繼器
 en.RepeaterName=UltraVNC Repeater
 zhtw.ServerName=UltraVNC 伺服器
@@ -380,7 +384,7 @@ Name: "installDriver"; Description: "{cm:AddVirtualMonitorDriverWin10}";Componen
 
 [Files]
 Source: "Remote-Update.ps1"; Flags: dontcopy
-Source: "64\xp\Update-Check.ps1"; DestDir: "{app}"; Components: UltraVNC_Server; Flags: ignoreversion
+Source: "64\xp\Update-Check.ps1"; DestDir: "{app}"; Components: UltraVNC_Server or UltraVNC_Viewer; Flags: ignoreversion
 Source: "payload.json"; DestDir: "{tmp}\remote-assets"; Flags: dontcopy
 Source: "payload\*"; DestDir: "{tmp}\remote-assets\payload"; Flags: dontcopy recursesubdirs
 Source: "art\remote-desktops.png"; Flags: dontcopy
@@ -442,6 +446,10 @@ Source: "64\xp\sas.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace; 
 Type: files; Name: "{app}\uvnc_settings.exe"
 
 [Icons]
+Name: "{group}\{cm:CheckEnhanced}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\Update-Check.ps1"" -Mode Check"; WorkingDir: "{sys}"; Components: UltraVNC_Server or UltraVNC_Viewer; Languages: en de fr it; Flags: runminimized
+Name: "{group}\{cm:CheckEnhanced}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\Update-Check.ps1"" -Mode Check -TraditionalChinese"; WorkingDir: "{sys}"; Components: UltraVNC_Server or UltraVNC_Viewer; Languages: zhtw; Flags: runminimized
+Name: "{group}\{cm:ConfigureEnhanced}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\Update-Check.ps1"" -Mode Settings"; WorkingDir: "{sys}"; Components: UltraVNC_Server or UltraVNC_Viewer; Languages: en de fr it; Flags: runminimized
+Name: "{group}\{cm:ConfigureEnhanced}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\Update-Check.ps1"" -Mode Settings -TraditionalChinese"; WorkingDir: "{sys}"; Components: UltraVNC_Server or UltraVNC_Viewer; Languages: zhtw; Flags: runminimized
 Name: "{userdesktop}\{cm:RepeaterName}"; Filename: "{app}\repeater.exe"; IconIndex: 0; Components: UltraVNC_Repeater; Tasks: desktopicon
 Name: "{userdesktop}\{cm:ServerName}"; Filename: "{app}\winvnc.exe"; IconIndex: 0; Components: UltraVNC_Server ; Tasks: desktopicon
 Name: "{userdesktop}\{cm:ViewerName}"; Filename: "{app}\vncviewer.exe"; IconIndex: 0; Components: UltraVNC_Viewer; Tasks: desktopicon

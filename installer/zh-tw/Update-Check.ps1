@@ -20,7 +20,7 @@ $messages = if ($TraditionalChinese) {
         Enabled = '已啟用'
         Disabled = '已停用'
         Latest = '目前版本 {0} 已是最新可用的繁中加強版。'
-        Available = '已發布 {0}（目前是 {1}）。{2}{2}要下載並開啟安裝程式嗎？若選擇遠端更新，服務重啟時 VNC 會暫時中斷。'
+        Available = '已發布 {0}（目前是 {1}）。{2}{2}要下載並開啟安裝程式嗎？選「否」可延至下次每日檢查。若選擇遠端更新，服務重啟時 VNC 會暫時中斷。'
         Failed = '更新檢查或下載失敗。請稍後重試。'
     }
 } else {
@@ -30,7 +30,7 @@ $messages = if ($TraditionalChinese) {
         Enabled = 'enabled'
         Disabled = 'disabled'
         Latest = 'Version {0} is the newest available build of this edition.'
-        Available = 'Version {0} is available (installed: {1}).{2}{2}Download and open Setup? A remote update briefly disconnects VNC while the service restarts.'
+        Available = 'Version {0} is available (installed: {1}).{2}{2}Download and open Setup? Choose No to defer until the next daily check. A remote update briefly disconnects VNC while the service restarts.'
         Failed = 'The update check or download failed. Try again later.'
     }
 }
@@ -51,7 +51,7 @@ function Find-ForkUpdate {
     $installed = Get-ForkVersion $InstalledTag
     if (-not $installed) { throw 'Invalid installed release tag.' }
     $candidates = foreach ($release in $Releases) {
-        if (-not $release -or $release.draft) { continue }
+        if (-not $release -or $release.draft -or ($release.PSObject.Properties['prerelease'] -and $release.prerelease)) { continue }
         $version = Get-ForkVersion $release.tag_name
         if (-not $version -or $version.Base -lt $installed.Base -or
             ($version.Base -eq $installed.Base -and ($version.Stable -lt $installed.Stable -or
@@ -175,6 +175,14 @@ function Set-UpdateSetting {
     $null = New-ItemProperty -LiteralPath $settingsKey -Name $Name -PropertyType $Type -Value $Value -Force
 }
 
+function Test-UpdateDue {
+    param([bool]$Enabled, [long]$LastCheck, [long]$LastAttempt, [long]$Now)
+    if (-not $Enabled) { return $false }
+    if ($LastCheck -le $Now -and $LastCheck -gt ($Now - [timespan]::TicksPerDay)) { return $false }
+    if ($LastAttempt -le $Now -and $LastAttempt -gt ($Now - [timespan]::FromMinutes(30).Ticks)) { return $false }
+    return $true
+}
+
 function Invoke-ForkUpdate {
     if ([Security.Principal.WindowsIdentity]::GetCurrent().IsSystem -or
         [Diagnostics.Process]::GetCurrentProcess().SessionId -eq 0) { return }
@@ -195,21 +203,19 @@ function Invoke-ForkUpdate {
         catch [Threading.AbandonedMutexException] { $locked = $true }
         if (-not $locked) { return }
         if ($Mode -eq 'Automatic') {
-            $lastCheck = Get-UpdateSetting LastCheck
-            if (-not $automaticEnabled -or $lastCheck -gt [datetime]::UtcNow.AddDays(-1).Ticks) { return }
+            if (-not (Test-UpdateDue $automaticEnabled (Get-UpdateSetting LastCheck) (Get-UpdateSetting LastAttempt) ([datetime]::UtcNow.Ticks))) { return }
         }
-        Set-UpdateSetting LastCheck QWord ([datetime]::UtcNow.Ticks)
+        Set-UpdateSetting LastAttempt QWord ([datetime]::UtcNow.Ticks)
 
         $headers = @{ Accept = 'application/vnd.github+json'; 'User-Agent' = 'UltraVNC-zh-TW-Updater' }
         $releases = Invoke-RestMethod -Uri $releaseApi -UseBasicParsing -MaximumRedirection 0 -TimeoutSec 20 -Headers $headers
         $update = Find-ForkUpdate $releases $installedTag
+        Set-UpdateSetting LastCheck QWord ([datetime]::UtcNow.Ticks)
         if (-not $update) {
             if ($Mode -eq 'Check') { $null = Show-UpdateMessage ($messages.Latest -f $installedTag) }
             return
         }
-        if ($Mode -eq 'Automatic' -and
-            (Get-UpdateSetting LastNotified) -eq $update.Tag) { return }
-        Set-UpdateSetting LastNotified String $update.Tag
+        # Declining defers until the next daily check. Manual checks always work.
         $choice = Show-UpdateMessage ($messages.Available -f $update.Tag, $installedTag, [Environment]::NewLine) 'YesNo' 'Question'
         if ($choice -eq 'Yes') { Start-VerifiedSetup $update }
     } catch {

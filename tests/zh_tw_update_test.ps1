@@ -31,7 +31,7 @@ $selectorPath = Join-Path $PSScriptRoot '../installer/zh-tw/Update-Check.ps1'
 $parseErrors = $null
 $selector = [Management.Automation.Language.Parser]::ParseFile($selectorPath, [ref]$null, [ref]$parseErrors)
 if ($parseErrors) { throw 'Cannot parse the update checker' }
-foreach ($functionName in 'Get-ForkVersion','Find-ForkUpdate') {
+foreach ($functionName in 'Get-ForkVersion','Find-ForkUpdate','Test-UpdateDue') {
     $definitions = @($selector.FindAll({param($n)
         $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $functionName
     }, $true))
@@ -91,3 +91,15 @@ $newSourceRelease = New-TestRelease $newSourceTag $newSourceName
 if ((Find-ForkUpdate @($tenth,$newSourceRelease) $second).Tag -cne $newSourceTag) { throw 'Source-version upgrade not selected' }
 if (Find-ForkUpdate @($tenth,$stable,$newSourceRelease) $newSourceTag) { throw 'Downgrade or same-version update offered' }
 Write-Host 'PASS 1.8.4.6-dev-7 to 1.8.4.8-2 migration and downgrade rejection'
+
+$now = [datetime]::UtcNow.Ticks
+if (!(Test-UpdateDue $true $null $null $now)) { throw 'First check' }
+if (Test-UpdateDue $false 0 0 $now) { throw 'Disabled' }
+if (Test-UpdateDue $true ($now-1) 0 $now) { throw 'Daily throttle' }
+if (!(Test-UpdateDue $true ($now-[timespan]::TicksPerDay) 0 $now)) { throw 'Daily reminder' }
+if (Test-UpdateDue $true 0 ($now-1) $now) { throw 'Failed request throttle' }
+if (!(Test-UpdateDue $true 0 ($now-[timespan]::FromMinutes(30).Ticks) $now)) { throw 'Retry' }
+if (!(Test-UpdateDue $true ($now+1) ($now+1) $now)) { throw 'Clock rollback' }
+$newSourceRelease | Add-Member -Force -NotePropertyName prerelease -NotePropertyValue $true
+if (Find-ForkUpdate $newSourceRelease $second) { throw 'Preview offered' }
+Write-Host 'PASS check policy and prerelease exclusion'

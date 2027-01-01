@@ -1,7 +1,7 @@
-name: Build zh-TW clipboard preview
+name: Build zh-TW Viewer update preview
 on:
   push:
-    branches: [qa/clipboard-paste-1848-2]
+    branches: [qa/viewer-update-1848]
 permissions:
   contents: read
 jobs:
@@ -25,6 +25,9 @@ jobs:
           if ($LASTEXITCODE) { throw 'Unexpected protocol changes' }
           python tests/zh_tw_release_test.py 1.8.4.8-2
           if ($LASTEXITCODE) { throw 'Release identity failed' }
+      - name: Test updater policy
+        shell: powershell
+        run: ./tests/zh_tw_update_test.ps1
       - name: Prepare verified resources
         shell: pwsh
         run: |
@@ -56,42 +59,7 @@ jobs:
           Get-FileHash $setup
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Clipboard-1.8.4.8-2
+          name: ViewerUpdatePreview-1.8.4.8-2
           path: out/zh-tw/*Setup.exe
           if-no-files-found: error
           retention-days: 14
-  protocol:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          persist-credentials: false
-      - run: python3 tests/content_paste_test.py
-  native:
-    runs-on: windows-2022
-    timeout-minutes: 20
-    env:
-      PYTHONUTF8: '1'
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          persist-credentials: false
-      - name: Install test dependencies
-        shell: pwsh
-        run: |
-          Set-Location $env:RUNNER_TEMP
-          vcpkg install zlib:x64-windows-static zstd:x64-windows-static --classic --x-install-root="$env:GITHUB_WORKSPACE/vcpkg_installed"
-      - name: Clipboard retry and file routing
-        shell: cmd
-        run: |
-          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\VsDevCmd.bat" -arch=x64
-          python -c "import sys,shutil; sys.path.insert(0,'tests'); import native_regression as n; n.MSBUILD=shutil.which('msbuild'); import clipboard_retry_regression as t; t.main()" || exit /b 1
-          python tests/clipboard_gate_test.py
-      - name: Real Windows clipboard with in-memory RFB transport
-        env:
-          RUNNER_ENVIRONMENT: ${{ runner.environment }}
-        if: always()
-        shell: cmd
-        run: |
-          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\VsDevCmd.bat" -arch=x64
-          python tests/windows_content_paste.py
