@@ -13,6 +13,17 @@
 
 安全模式限制為 VeNCrypt X509-Plain，使用 libsodium Argon2id，64 MiB、3 次迭代。密碼驗證資料存於 HKLM\SOFTWARE\UltraVNC\EnhancedArgon2。每個 Server 程序載入一次。請限制登錄機碼存取權並保護安裝目錄。原有傳統密碼仍保留。若需手動還原，先在本機停止服務、備份此機碼，再由管理員將此機碼重新命名，確認原傳統密碼有效後重啟。不要將未支援此模式的版本覆蓋安裝。
 
+## 繁體中文圖形設定工具（候選版）
+
+新候選安裝程式依 Server、Viewer 元件建立各自的開始功能表捷徑「UltraVNC 安全模式伺服器設定」及「UltraVNC 安全連線」。也可直接執行以下指令：
+
+```powershell
+.\Secure-Settings.ps1 -Mode Server -TraditionalChinese
+.\Secure-Settings.ps1 -Mode Viewer -TraditionalChinese
+```
+
+若腳本放在安裝目錄以外，請加上 `-InstallDirectory` 指向實際安全版程式目錄。Server 視窗需要本機系統管理員權限，要求先停止 WinVNC，選擇有效憑證、帳號並雙重確認新密碼；顯示對應 SHA-256 指紋，不自動重新啟動。Viewer 視窗以指定憑證指紋啟動安全版 Viewer，帳密由 Viewer 自行詢問，不儲存密碼。不會自動生成憑證或回退傳統模式。CA 信任鏈和撤銷檢查仍未實作；請按照原先方式驗證指紋來源。
+
 ## 測試資料
 
 [安裝包建置](https://github.com/eric2100/UltraVNC/actions/runs/53123509926) · [Windows Server 2025 雙機登入](https://github.com/eric2100/UltraVNC/actions/runs/53124514970)

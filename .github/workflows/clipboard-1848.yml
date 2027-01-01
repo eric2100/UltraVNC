@@ -1,7 +1,7 @@
-name: Build zh-TW Argon2id TLS preview
+name: Build zh-TW Argon2id GUI preview
 on:
   push:
-    branches: [qa/argon2id-secure-1848]
+    branches: [qa/argon2id-gui-1848-20270102]
     paths-ignore: ['tests/zh-tw-live/**', '.github/workflows/windows-live.yml', 'docs/**']
 permissions:
   contents: read
@@ -29,6 +29,20 @@ jobs:
       - name: Test updater policy
         shell: powershell
         run: ./tests/zh_tw_update_test.ps1
+      - name: Validate both localized secure settings forms without changing settings
+        shell: powershell
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          foreach ($script in Get-ChildItem docs/secure-mode/*.ps1) {
+            $tokens=$null; $errors=$null
+            $null=[System.Management.Automation.Language.Parser]::ParseFile($script.FullName,[ref]$tokens,[ref]$errors)
+            if ($errors) { throw ($errors | Out-String) }
+          }
+          foreach ($mode in 'Server','Viewer') {
+            & ./docs/secure-mode/Secure-Settings.ps1 -Mode $mode -SelfTest
+            & ./docs/secure-mode/Secure-Settings.ps1 -Mode $mode -SelfTest -TraditionalChinese
+          }
       - name: Prepare verified resources
         shell: pwsh
         run: |
@@ -50,7 +64,7 @@ jobs:
           ./unpack/innounp.exe -x -m -b -q '-dverify' $setup
           if ($LASTEXITCODE) { throw 'Unpack failed' }
           $manifest = Get-Content -Raw -LiteralPath 'verify/{tmp}/remote-assets/payload.json' | ConvertFrom-Json
-          if ($manifest.Count -ne 15) { throw 'Missing files' }
+          if ($manifest.Count -ne 18) { throw 'Missing files' }
           foreach ($item in $manifest) {
             foreach ($dir in 'verify/{app}', 'verify/{tmp}/remote-assets/payload') {
               if ((Get-FileHash -LiteralPath (Join-Path $dir $item.Path)).Hash -ne $item.Hash) {throw $item.Path}
@@ -59,6 +73,8 @@ jobs:
           if ((Get-FileHash -LiteralPath 'verify/{app}/vncviewer.exe').Hash -ne (Get-FileHash vncviewer/x64/Release/vncviewer.exe).Hash) { throw 'Stale viewer' }
           Get-FileHash $setup
       - name: Verify installed Server and Viewer independently
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
         shell: powershell
         run: |
           $setup = (Get-Item out/zh-tw/*Setup.exe).FullName
@@ -70,11 +86,16 @@ jobs:
             if (!(Test-Path "$dst\$binary")) { throw "Missing $binary" }
             if ((Get-FileHash "$dst\Update-Check.ps1").Hash -ne (Get-FileHash installer/zh-tw/Update-Check.ps1).Hash) { throw 'Updater mismatch' }
             & ./tests/update_channels.ps1 "$dst\Update-Check.ps1"
+            foreach ($helper in 'Secure-Settings.ps1','Set-SecureServer.ps1','Start-SecureViewer.ps1') {
+              if ((Get-FileHash "$dst\$helper").Hash -ne (Get-FileHash "docs/secure-mode/$helper").Hash) { throw "Secure settings helper mismatch: $helper" }
+            }
+            & "$dst\Secure-Settings.ps1" -Mode $kind -TraditionalChinese -SelfTest
+
             Write-Host "PASS installed $kind channels"
           }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ArgonTest-1.8.4.8-2
+          name: ArgonGuiTest-1.8.4.8-2
           path: out/zh-tw/*Setup.exe
           if-no-files-found: error
           retention-days: 14

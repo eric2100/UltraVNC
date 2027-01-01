@@ -73,7 +73,7 @@ function Read-UpdateManifest {
     $manifest = (Get-Content -LiteralPath (Join-Path $Assets 'payload.json') -Raw | ConvertFrom-Json)
     $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($entry in $manifest) {
-        if (($entry.Path -cne 'Update-Check.ps1' -and $entry.Path -notmatch '^(languages\\)?[A-Za-z0-9_.-]+\.(exe|dll|dsm)$') -or
+        if (($entry.Path -cnotin @('Update-Check.ps1','Secure-Settings.ps1','Set-SecureServer.ps1','Start-SecureViewer.ps1') -and $entry.Path -notmatch '^(languages\\)?[A-Za-z0-9_.-]+\.(exe|dll|dsm)$') -or
             -not $paths.Add($entry.Path)) {
             throw '更新檔案路徑無效或重複。'
         }

@@ -385,6 +385,9 @@ Name: "installDriver"; Description: "{cm:AddVirtualMonitorDriverWin10}";Componen
 [Files]
 Source: "Remote-Update.ps1"; Flags: dontcopy
 Source: "64\xp\Update-Check.ps1"; DestDir: "{app}"; Components: UltraVNC_Server or UltraVNC_Viewer; Flags: ignoreversion
+Source: "64\xp\Secure-Settings.ps1"; DestDir: "{app}"; Components: UltraVNC_Server or UltraVNC_Viewer; Flags: ignoreversion
+Source: "64\xp\Set-SecureServer.ps1"; DestDir: "{app}"; Components: UltraVNC_Server or UltraVNC_Viewer; Flags: ignoreversion
+Source: "64\xp\Start-SecureViewer.ps1"; DestDir: "{app}"; Components: UltraVNC_Server or UltraVNC_Viewer; Flags: ignoreversion
 Source: "payload.json"; DestDir: "{tmp}\remote-assets"; Flags: dontcopy
 Source: "payload\*"; DestDir: "{tmp}\remote-assets\payload"; Flags: dontcopy recursesubdirs
 Source: "art\remote-desktops.png"; Flags: dontcopy
@@ -446,6 +449,10 @@ Source: "64\xp\sas.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace; 
 Type: files; Name: "{app}\uvnc_settings.exe"
 
 [Icons]
+Name: "{group}\UltraVNC 安全模式伺服器設定"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\Secure-Settings.ps1"" -Mode Server -TraditionalChinese"; WorkingDir: "{app}"; Components: UltraVNC_Server; Languages: zhtw; Flags: runminimized
+Name: "{group}\UltraVNC secure server settings"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\Secure-Settings.ps1"" -Mode Server"; WorkingDir: "{app}"; Components: UltraVNC_Server; Languages: en de fr it; Flags: runminimized
+Name: "{group}\UltraVNC 安全連線"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\Secure-Settings.ps1"" -Mode Viewer -TraditionalChinese"; WorkingDir: "{app}"; Components: UltraVNC_Viewer; Languages: zhtw; Flags: runminimized
+Name: "{group}\UltraVNC secure Viewer"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\Secure-Settings.ps1"" -Mode Viewer"; WorkingDir: "{app}"; Components: UltraVNC_Viewer; Languages: en de fr it; Flags: runminimized
 Name: "{group}\{cm:CheckEnhanced}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\Update-Check.ps1"" -Mode Check"; WorkingDir: "{sys}"; Components: UltraVNC_Server or UltraVNC_Viewer; Languages: en de fr it; Flags: runminimized
 Name: "{group}\{cm:CheckEnhanced}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\Update-Check.ps1"" -Mode Check -TraditionalChinese"; WorkingDir: "{sys}"; Components: UltraVNC_Server or UltraVNC_Viewer; Languages: zhtw; Flags: runminimized
 Name: "{group}\{cm:ConfigureEnhanced}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\Update-Check.ps1"" -Mode Settings"; WorkingDir: "{sys}"; Components: UltraVNC_Server or UltraVNC_Viewer; Languages: en de fr it; Flags: runminimized

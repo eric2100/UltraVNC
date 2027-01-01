@@ -3,7 +3,8 @@
 param(
     [Parameter(Mandatory)][string]$Server,
     [Parameter(Mandatory)][ValidatePattern('^[A-Fa-f0-9]{40}$')][string]$Thumbprint,
-    [ValidateSet('operator','observer')][string]$Account='operator'
+    [ValidateSet('operator','observer')][string]$Account='operator',
+    [Security.SecureString]$Password
 )
 $ErrorActionPreference='Stop'
 if (![Environment]::Is64BitProcess) {throw 'Use 64-bit PowerShell'}
@@ -14,7 +15,8 @@ $cert=Get-Item "Cert:\LocalMachine\My\$Thumbprint"
 if (!$cert.HasPrivateKey -or $cert.NotAfter -le (Get-Date) -or $cert.NotBefore -gt (Get-Date)) {throw 'Valid server certificate with a private key required'}
 $key='HKLM:\SOFTWARE\UltraVNC\EnhancedArgon2'
 if ($Account -eq 'observer' -and (!(Test-Path $key) -or !(Get-ItemProperty $key).operator)) {throw 'Enroll operator first'}
-$pw=Read-Host "New $Account password (12-128 printable ASCII characters)" -AsSecureString
+$ownsPassword = $null -eq $Password
+$pw = if ($ownsPassword) { Read-Host "New $Account password (12-128 printable ASCII characters)" -AsSecureString } else { $Password }
 $ptr=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($pw)
 try {
     $bytes=New-Object byte[] $pw.Length
@@ -36,7 +38,7 @@ try {
 } finally {
     if ($bytes) {[Array]::Clear($bytes,0,$bytes.Length)}
     [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
-    $pw.Dispose()
+    if ($ownsPassword) { $pw.Dispose() }
 }
 $sha=[Security.Cryptography.SHA256]::Create()
 try { 'Viewer pin: '+[BitConverter]::ToString($sha.ComputeHash($cert.RawData)).Replace('-','') }

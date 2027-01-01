@@ -102,6 +102,9 @@ $installerInputs = [ordered]@{
     (Join-Path $PSScriptRoot 'ChineseTraditional.isl') = 'ChineseTraditional.isl'
     (Join-Path $PSScriptRoot 'Remote-Update.ps1') = 'Remote-Update.ps1'
     (Join-Path $PSScriptRoot 'Update-Check.ps1') = '64\xp\Update-Check.ps1'
+    (Join-Path $repo 'docs\secure-mode\Secure-Settings.ps1') = '64\xp\Secure-Settings.ps1'
+    (Join-Path $repo 'docs\secure-mode\Set-SecureServer.ps1') = '64\xp\Set-SecureServer.ps1'
+    (Join-Path $repo 'docs\secure-mode\Start-SecureViewer.ps1') = '64\xp\Start-SecureViewer.ps1'
     (Join-Path $PSScriptRoot 'text\Changes-zh-TW.txt') = 'text\Changes-zh-TW.txt'
     (Join-Path $PSScriptRoot 'text\Info-zh-TW.txt') = 'text\Info-zh-TW.txt'
 }
@@ -115,7 +118,8 @@ foreach ($result in $rebuilt.Values) {
 $remoteFiles = @(
     'winvnc.exe', 'vncviewer.exe', 'authadmin.dll', 'authSSP.dll', 'ddengine64.dll', 'logging.dll',
     'logmessages.dll', 'MSLogonACL.exe', 'TokenSetup.exe', 'TokenValidator.dll', 'uvnckeyboardhelper.exe',
-    'vnchooks.dll', 'languages\vnclang_zhtw.dll', 'languages\winvnclang_zhtw.dll', 'Update-Check.ps1'
+    'vnchooks.dll', 'languages\vnclang_zhtw.dll', 'languages\winvnclang_zhtw.dll', 'Update-Check.ps1',
+    'Secure-Settings.ps1', 'Set-SecureServer.ps1', 'Start-SecureViewer.ps1'
 )
 $manifest = foreach ($relativePath in $remoteFiles) {
     $payloadFile = Join-Path $app $relativePath
