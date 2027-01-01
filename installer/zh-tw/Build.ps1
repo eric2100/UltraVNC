@@ -14,8 +14,10 @@ $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
 $OfficialSetup = (Resolve-Path -LiteralPath $OfficialSetup).Path
 $officialHash = 'DCB0870A2023E824F158201DF04AF8D559BED2C76217747E31320B333124F371'
-if ((Get-FileHash -LiteralPath $OfficialSetup -Algorithm SHA256).Hash -ne $officialHash) {
-    throw 'The input must be the official UltraVNC 1.8.4.6-dev x64 installer that matches the documented SHA-256.'
+# Same-version enhanced donor is used only for unchanged installer resources.
+$previousHash = '2FDADA2EEFCD86F32DAFD2A12C4D89F6695B40149BC3AD7C8BCF17DC67018092'
+if ((Get-FileHash -LiteralPath $OfficialSetup -Algorithm SHA256).Hash -notin @($officialHash, $previousHash)) {
+    throw 'Expected the pinned official installer or the pinned 1.8.4.8-1 enhanced installer.'
 }
 
 function Invoke-BuildTool {
@@ -107,7 +109,7 @@ foreach ($inputFile in $installerInputs.Keys) {
     Copy-Item -LiteralPath $inputFile -Destination (Join-Path $stage $installerInputs[$inputFile])
 }
 foreach ($result in $rebuilt.Values) {
-    Copy-Item -LiteralPath (Join-Path $repo $result[0]) -Destination (Join-Path $app $result[1])
+    Copy-Item -LiteralPath (Join-Path $repo $result[0]) -Destination (Join-Path $app $result[1]) -Force
 }
 
 $remoteFiles = @(
@@ -123,7 +125,7 @@ $manifest = foreach ($relativePath in $remoteFiles) {
 $manifest | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stage 'payload.json') -Encoding utf8
 
 Invoke-BuildTool $InnoCompiler @((Join-Path $stage 'UltraVNC-ZhTW.iss'))
-$filename = 'UltraVNC-1.8.4.8-1-x64-zh-TW-Enhanced-Setup.exe'
+$filename = 'UltraVNC-1.8.4.8-2-x64-zh-TW-Enhanced-Setup.exe'
 $installer = Join-Path $OutDir $filename
 Copy-Item -LiteralPath (Join-Path $stage "setupfile\$filename") -Destination $installer
 Get-FileHash -LiteralPath $installer -Algorithm SHA256

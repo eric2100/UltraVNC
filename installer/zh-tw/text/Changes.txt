@@ -1,4 +1,4 @@
-﻿UltraVNC 1.8.4.8-1 - Unofficial Traditional Chinese edition
+﻿UltraVNC 1.8.4.8-2 - Unofficial Traditional Chinese edition
 
 Merged upstream development commit 0999295 (source version 1.8.4.8, not a published upstream release), including recording, remote printing, file transfer and noVNC changes, while retaining the enhanced edition fixes.
 

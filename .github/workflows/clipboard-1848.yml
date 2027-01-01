@@ -1,0 +1,62 @@
+name: Build zh-TW clipboard preview
+on:
+  push:
+    branches: [qa/clipboard-paste-1848-2]
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.repository == 'eric2100/UltraVNC'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          submodules: true
+      - name: Verify official GitHub source and release identity
+        shell: pwsh
+        run: |
+          git fetch --no-tags https://github.com/ultravnc/UltraVNC.git 099929594d3e14b1472c4d2dba1fbe9506275f1e
+          if ($LASTEXITCODE) { throw 'Upstream fetch failed' }
+          git diff --exit-code FETCH_HEAD HEAD -- common/Clipboard.cpp common/Clipboard.h
+          if ($LASTEXITCODE) { throw 'Unexpected protocol changes' }
+          python tests/zh_tw_release_test.py 1.8.4.8-2
+          if ($LASTEXITCODE) { throw 'Release identity failed' }
+      - name: Prepare verified resources
+        shell: pwsh
+        run: |
+          function Get-PinnedTool($url,$file,$digest) {
+              curl.exe -fsSL --retry 3 --proto '=https' -o $file $url
+              if ($LASTEXITCODE -or (Get-FileHash -LiteralPath $file).Hash -ne $digest) { throw "Unverified build tool: $file" }
+          }
+          Get-PinnedTool 'https://raw.githubusercontent.com/jrathlev/InnoUnpacker-Windows-GUI/07ee3b1a05a26fa27a0efe110fe78dfa72c06c71/innounp-2/bin/innounp-270.zip' 'unpack.zip' 'D5514CAC741F12CA94F642EACD30D514D820DCE016E4D016325413DF472C34EA'
+          Get-PinnedTool 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_2/innosetup-6.7.2.exe' 'compiler.exe' '9f27f8386e554eb093336a1ca5c2dcacb7dbf04ab020889491d7ac53c38a12ff'
+          Expand-Archive unpack.zip unpack
+          $proc=Start-Process -FilePath (Resolve-Path compiler.exe).Path -ArgumentList @('/CURRENTUSER','/VERYSILENT','/NORESTART','/SUPPRESSMSGBOXES','/DIR=C:\UV47Tools\Inno') -PassThru -Wait
+          if ($proc.ExitCode) { throw 'Compiler install failed' }
+          Get-PinnedTool 'https://github.com/eric2100/UltraVNC/releases/download/v1.8.4.8-1/UltraVNC-1.8.4.8-1-x64-zh-TW-Enhanced-Setup.exe' 'donor.exe' '2fdada2eefcd86f32dafd2a12c4d89f6695b40149bc3ad7c8bcf17dc67018092'
+      - name: Compile Viewer Server and installer
+        shell: pwsh
+        run: |
+          ./installer/zh-tw/Build.ps1 -OfficialSetup donor.exe -VcpkgRoot $env:VCPKG_INSTALLATION_ROOT -InnoCompiler 'C:\UV47Tools\Inno\ISCC.exe' -InnoUnpacker "$pwd\unpack\innounp.exe"
+          $setup = (Get-Item out/zh-tw/*Setup.exe).FullName
+          ./unpack/innounp.exe -x -m -b -q '-dverify' $setup
+          if ($LASTEXITCODE) { throw 'Unpack failed' }
+          $manifest = Get-Content -Raw -LiteralPath 'verify/{tmp}/remote-assets/payload.json' | ConvertFrom-Json
+          if ($manifest.Count -ne 15) { throw 'Missing files' }
+          foreach ($item in $manifest) {
+            foreach ($dir in 'verify/{app}', 'verify/{tmp}/remote-assets/payload') {
+              if ((Get-FileHash -LiteralPath (Join-Path $dir $item.Path)).Hash -ne $item.Hash) {throw $item.Path}
+            }
+          }
+          if ((Get-FileHash -LiteralPath 'verify/{app}/vncviewer.exe').Hash -ne (Get-FileHash vncviewer/x64/Release/vncviewer.exe).Hash) { throw 'Stale viewer' }
+          Get-FileHash $setup
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Clipboard-1.8.4.8-2
+          path: out/zh-tw/*Setup.exe
+          if-no-files-found: error
+          retention-days: 14
