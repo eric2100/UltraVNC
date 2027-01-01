@@ -11,6 +11,7 @@ import ssl
 import struct
 import sys
 import time
+import zlib
 
 if os.environ.get('RUNNER_ENVIRONMENT')!='github-hosted' or os.environ.get('GITHUB_REPOSITORY')!='eric2100/UltraVNC' or os.environ.get('RUNNER_OS')!='Windows' or os.environ.get('GITHUB_ACTIONS')!='true':
     raise SystemExit('Disposable fork Windows runner only')
@@ -19,6 +20,8 @@ READY=ROOT/'uvnc-role-ready.json'
 EVENTS=ROOT/'uvnc-role-events.txt'
 SENTINEL='uvnc-role-clipboard-before'
 MARKER='uvnc-role-clipboard-write'
+EXT_MARKER='uvnc-role-clipboard-extended-繁中'
+FILE_ROOT=Path(r'C:\UV47Data')
 
 
 def clipboard(value=None):
@@ -78,13 +81,15 @@ def verify(role):
     while True:
         events=EVENTS.read_text(encoding='ascii').splitlines()
         data=clipboard()
-        if role=='operator' and all(x in events for x in ('key','mouse')) and data==MARKER: break
+        if role=='operator' and all(x in events for x in ('key','mouse')) and data==EXT_MARKER: break
         if role=='observer' and (events or data!=SENTINEL): raise AssertionError('Observer changed desktop or clipboard')
         if time.monotonic()>=limit:
-            if role=='operator': raise AssertionError('Operator positive control missing: '+repr(events)+' clipboard_match='+str(data==MARKER))
+            if role=='operator': raise AssertionError('Operator positive control missing: '+repr(events)+' clipboard_match='+str(data==EXT_MARKER))
             break
         time.sleep(.2)
-    print('PASS server-side '+role+' keyboard, mouse and clipboard-write assertions',flush=True)
+    created=(FILE_ROOT/('argon-role-'+role)).is_dir()
+    assert created == (role=='operator'), 'Unexpected file-system mutation for '+role
+    print('PASS server-side '+role+' keyboard, mouse, extended clipboard and directory-create assertions',flush=True)
 
 
 def exact(sock,n):
@@ -115,8 +120,12 @@ def frame(sock, bpp, x, y):
         elif kind==2: continue
         elif kind==3:
             size=struct.unpack('>i',exact(sock,7)[3:])[0]
-            assert 0<=size<=1048576
-            exact(sock,size)
+            assert 0<=abs(size)<=1048576
+            exact(sock,abs(size))
+        elif kind==7:
+            subtype,param,size,length=struct.unpack('>BHII',exact(sock,11))
+            assert subtype==11 and size==0xffffffff and length<=4096, 'Unexpected file command response'
+            exact(sock,length)
         else: raise AssertionError('Unexpected RFB message while reading framebuffer: '+str(kind))
 
 
@@ -150,7 +159,15 @@ def raw(role):
             length=struct.unpack('>I',head[20:24])[0]
             assert bpp in (1,2,4) and w>=320 and h>=240 and length<=4096
             exact(s,length)
-            s.sendall(struct.pack('>BBHi',2,0,1,0))  # Request raw encoding only.
+            s.sendall(struct.pack('>BBHII',2,0,2,0,0xC0A1E5CE))  # Raw and extended clipboard.
+            # Verify that the real server recognized the clipboard extension.
+            while True:
+                assert exact(s,1)==b'\x03'
+                n=struct.unpack('>i',exact(s,7)[3:])[0]
+                assert 0<=abs(n)<=1048576
+                caps=exact(s,abs(n))
+                if n<0 and len(caps)>=4 and struct.unpack('>I',caps[:4])[0]&0x01000000: break
+            print('PASS negotiated extended clipboard capability',flush=True)
             x,y=110,145  # fixture's large client area near top-left, after Windows titlebar
             print('PASS '+role+' pre-input framebuffer bytes',frame(s,bpp,x,y),flush=True)
             s.sendall(struct.pack('>BBHH',5,1,x,y)+struct.pack('>BBHH',5,0,x,y))
@@ -158,6 +175,9 @@ def raw(role):
             s.sendall(struct.pack('>BBHI',4,1,0,ord('x'))+struct.pack('>BBHI',4,0,0,ord('x')))
             text=MARKER.encode('ascii')
             s.sendall(struct.pack('>B3xI',6,len(text))+text)
+            ext=(EXT_MARKER+'\0').encode('utf-8')
+            body=struct.pack('>I',0x10000001)+zlib.compress(struct.pack('>I',len(ext))+ext)
+            s.sendall(struct.pack('>B3xi',6,-len(body))+body)
             # UltraVNC's actual permission request is AbortFileTransfer with
             # a nonzero parameter, and Access is the server reply.
             s.sendall(struct.pack('>BBHII',7,7,1,0,0))
@@ -170,12 +190,28 @@ def raw(role):
                     break
                 if kind==3:
                     size=struct.unpack('>i',exact(s,7)[3:])[0]
-                    assert 0<=size<=1048576
-                    exact(s,size)
+                    assert 0<=abs(size)<=1048576
+                    exact(s,abs(size))
                     continue
                 if kind==2: continue
                 raise AssertionError('Unexpected message while checking file access: '+str(kind))
             print('PASS raw '+role+' file transfer authorization',flush=True)
+            # Even ignoring the negative authorization response, observer must
+            # not be able to create a directory inside the disposable FT root.
+            path=str(FILE_ROOT/('argon-role-'+role)).encode('ascii')
+            s.sendall(bytes((7,10))+struct.pack('<H',1)+struct.pack('>II',0,len(path))+path)
+            if role=='operator':
+                while True:
+                    kind=exact(s,1)[0]
+                    if kind==7:
+                        subtype,param,size,length=struct.unpack('>BHII',exact(s,11))
+                        assert subtype==11 and size==0 and exact(s,length)==path
+                        break
+                    assert kind==3
+                    size=struct.unpack('>i',exact(s,7)[3:])[0]
+                    assert 0<=abs(size)<=1048576
+                    exact(s,abs(size))
+                print('PASS raw operator created disposable directory',flush=True)
             # Explicitly request again after unauthorized operations; screen
             # access must remain usable, not merely authenticate then disconnect.
             print('PASS '+role+' post-input framebuffer bytes',frame(s,bpp,x,y),flush=True)
