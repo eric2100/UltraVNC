@@ -1,0 +1,93 @@
+name: UltraVNC x64 two Windows hosts
+run-name: WinVNC Argon2id and pinned Viewer live login
+on:
+  push:
+    branches: [qa/argon2id-secure-1848]
+    paths:
+      - '.github/workflows/windows-live.yml'
+      - 'tests/zh-tw-live/**'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  windows:
+    if: github.repository == 'eric2100/UltraVNC' && github.ref == 'refs/heads/qa/argon2id-secure-1848'
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - role: server
+            peer: viewer
+            image: windows-2025
+          - role: viewer
+            peer: server
+            image: windows-2025
+    defaults:
+      run:
+        working-directory: tests/zh-tw-live
+        shell: pwsh
+    env:
+      PYTHONUTF8: '1'
+      LAB_ROLE: ${{ matrix.role }}
+      PAIR: ${{ github.run_id }}-${{ github.run_attempt }}
+      VNC_PORT: '5900'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tests/zh-tw-live
+            installer/zh-tw
+      - name: Install Windows automation and encrypted test transport
+        run: |
+          python -V
+          python -m pip install --disable-pip-version-check --only-binary=:all: iroh==1.2.0 psutil==7.0.0 pywin32 pywinauto==0.6.9
+          if ($LASTEXITCODE) {throw "Dependencies"}
+      - name: Verify candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl.exe -fsSL --retry 3 -H "Authorization: Bearer $env:GH_TOKEN" https://api.github.com/repos/eric2100/UltraVNC/actions/artifacts/18394109828/zip -o setup.zip
+          if ((Get-FileHash setup.zip).Hash -ne '53e4f3b5f7d2787419509c6c7082caf4bdb49764a651a376af0a88de8da8fc05') {throw 'Artifact digest'}
+          Expand-Archive setup.zip candidate
+          Copy-Item (Get-ChildItem candidate -Recurse -Filter UltraVNC-1.8.4.8-2-x64-zh-TW-Enhanced-Setup.exe).FullName setup.exe
+          Get-FileHash setup.exe
+      - name: Create a one-run peer identity
+        run: python -u pair.py identity
+      - name: Publish only the ephemeral public identity and relay address
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: public-${{ matrix.role }}-${{ env.PAIR }}
+          path: tests/zh-tw-live/public.txt
+          if-no-files-found: error
+          retention-days: 1
+      - name: Wait for the other Windows runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED: public-${{ matrix.peer }}-${{ env.PAIR }}
+        run: |
+          for ($attempt=0; $attempt -lt 220; $attempt++) {
+            $items=gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID/artifacts" --jq '.artifacts[].name'
+            if ($items -contains $env:EXPECTED) { exit 0 }
+            Start-Sleep -Seconds 5
+          }
+          throw "Peer did not start"
+      - name: Pin the other runner's identity from this run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: public-${{ matrix.peer }}-${{ env.PAIR }}
+          path: tests/zh-tw-live/peer
+      - name: Test pinned, rejected and traditional sessions
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          if ($env:LAB_ROLE -eq 'viewer') { Start-Sleep -Seconds 12 }
+          python -u pair.py test
+      - name: Stop the temporary WinVNC lab service
+        if: always() && matrix.role == 'server'
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: ./upgrade.ps1 -Phase Cleanup
+
