@@ -142,10 +142,10 @@ async def paste_session(conn):
         wire=spawn(session(conn,3))
         await send(b'P')
         await wait_flag(verify,'paste-files.flag')
-        stamp('Verified the pasted files on the server')
+        stamp('Verified Unicode on the server')
         await send(b'F')
         await verify
-        if not Path('paste-received.flag').exists(): raise RuntimeError('Server did not verify pasted folder')
+        if not Path('paste-received.flag').exists(): raise RuntimeError('Server did not verify bitmap')
         await send(b'Y')
         await expect(b'Z')
         await a.wait_for(wire,25)
@@ -169,7 +169,7 @@ async def paste_session(conn):
             await proc
             await a.wait_for(wire,25)
         await send(b'Z')
-    stamp('PASS direct Ctrl+V from Viewer to foreground remote Explorer, files and folder')
+    stamp('PASS direct Ctrl+V from Viewer to foreground remote test window, Unicode and DIBV5')
 
 async def scenario(conn):
     global ctl_out,ctl_in,lock

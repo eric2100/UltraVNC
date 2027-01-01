@@ -56,7 +56,7 @@ function Read-Settings {
 
 if ($Phase -eq 'Inspect') {
     $null=Assert-Running
-    if (!(Test-Listener) -or (Get-Version47 $binary) -ne '1.8.4.7') { throw 'New WinVNC is unavailable' }
+    if (!(Test-Listener) -or (Get-Version47 $binary) -ne '1.8.4.8') { throw 'New WinVNC is unavailable' }
     return
 }
 if ($Phase -eq 'Cleanup') {
@@ -81,7 +81,7 @@ if ($Phase -eq 'Provision') {
         Get-Content $oldLog -Tail 12 -ErrorAction SilentlyContinue
         throw "Old installer did not finish successfully ($($proc.ExitCode))"
     }
-    if ((Get-Version47 $binary) -ne '1.8.4.7') { throw 'Unexpected original WinVNC version' }
+    if ((Get-Version47 $binary) -ne '1.8.4.8') { throw 'Unexpected original WinVNC version' }
     # Remove the two installer-created application rules before any server process starts.
     foreach ($protocol in 'TCP','UDP') {
         & netsh.exe advfirewall firewall delete rule "name=UltraVNC Server $protocol" "program=$binary" | Out-Null
@@ -130,7 +130,7 @@ MaxFPS=5
         if ([datetime]::UtcNow -gt $until) { throw 'WinVNC listener unavailable after provisioning' }
         Start-Sleep -Milliseconds 350
     }
-    Log47 "PASS old WinVNC 1.8.4.7 service PID=$(Assert-Running) listening on 127.0.0.1:$Port"
+    Log47 "PASS old WinVNC 1.8.4.8 service PID=$(Assert-Running) listening on 127.0.0.1:$Port"
     return
 }
 
@@ -284,7 +284,7 @@ try {
     foreach ($key in $keys) {
         if (!$before[$key] -or $before[$key] -cne $after[$key]) { throw "Setting changed: $key" }
     }
-    if ((Get-Version47 $binary) -ne '1.8.4.7') { throw 'Updated WinVNC version mismatch' }
+    if ((Get-Version47 $binary) -ne '1.8.4.8') { throw 'Updated WinVNC version mismatch' }
     if (Get-ScheduledTask -TaskName (Split-Path $stage -Leaf) -ErrorAction SilentlyContinue) { throw 'Update task still registered' }
     $uiWait=[Diagnostics.Stopwatch]::StartNew()
     while (!$wizard.HasExited -and $uiWait.Elapsed.TotalSeconds -lt 18) {
@@ -298,12 +298,12 @@ try {
         throw 'Could not verify READY-triggered automatic wizard exit'
     }
     [ordered]@{
-        originalPid=$oldPid; updatedPid=$newPid; originalVersion='1.8.4.7'; updatedVersion=(Get-Version47 $binary)
+        originalPid=$oldPid; updatedPid=$newPid; originalVersion='1.8.4.8'; updatedVersion=(Get-Version47 $binary)
         start=$start.ToString('o'); confirmed=$confirmed.ToString('o'); disconnected=$lost.ToString('o')
         phases=$times; filesVerified=$payload.Count; settingsPreserved=$keys.Count; backupVerified=$true
         wizardExited=$wizard.HasExited; finishButton=$finish; additionalClicks=0
     } | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 $report
-    Log47 "PASS WinVNC 1.8.4.7 service PID=$newPid, 15 hashes, old backup and settings verified. Wizard exited=$($wizard.HasExited), Finish visible=$finish, clicks after confirmation=0"
+    Log47 "PASS WinVNC 1.8.4.8 service PID=$newPid, 15 hashes, old backup and settings verified. Wizard exited=$($wizard.HasExited), Finish visible=$finish, clicks after confirmation=0"
 } catch {
     Log47 "Wizard diagnostics (no input): $(([UV47UI]::Buttons($script:owners,$true).Caption | Where-Object {$_}) -join ' / ')"
     if (Test-Path $log) { Get-Content $log -Tail 18 }

@@ -317,15 +317,19 @@ def viewer():
             session = Session(viewer)
             main = session.desktop()
             state = menu(main)
-            files_dir, folder_dir = Path(temp) / "files", Path(temp) / "folders"
-            files_dir.mkdir()
-            folder_dir.mkdir()
-            expected = fixture(files_dir, folder_dir)
-            if paste(session, main, state, files_dir, "files", held):
-                paste(session, main, state, folder_dir, "folder", held)
-            verify(files_dir, {k:v for k,v in expected.items() if "/" not in k})
-            verify(folder_dir, {k:v for k,v in expected.items() if "/" in k})
-            require(panel_ok, "Multi-monitor or changing progress not verified")
+            time.sleep(3)
+            for fmt,data,flag in [(13,TEXT,'paste-files.flag'),(17,DIB,'paste-confirmed.flag')]:
+                wait("Focus Viewer",lambda: foreground(main),10,session.check)
+                clipboard.OpenClipboard(main)
+                try:
+                    clipboard.EmptyClipboard()
+                    clipboard.SetClipboardData(fmt,data)
+                finally: clipboard.CloseClipboard()
+                require(gui.GetForegroundWindow()==main,"Viewer lost focus")
+                send_keys("^v",vk_packet=False,pause=.05)
+                record(f"Sent Ctrl+V format {fmt}")
+                wait("Remote paste timeout",lambda: Path(flag).exists(),50,session.check)
+                time.sleep(1)
             session.check()
         except Exception:
             for h in windows(viewer.pid):
@@ -344,6 +348,47 @@ def viewer():
                     gui.PostMessage(hwnd, wc.WM_CLOSE, 0, 0)
             time.sleep(.4)
 
+
+import struct
+TEXT="繁體中文 測試\r\n第二行 🚍🌏"
+pixels=random.Random(812).randbytes(96*64*4)
+DIB=struct.pack('<IiiHHIIiiII',124,96,64,1,32,3,len(pixels),0,0,0,0)+struct.pack('<IIIII',0xff0000,0xff00,255,0xff000000,0x73524742)+bytes(64)+pixels
+
+def server():
+    received=[]
+    def handler(h,m,w,l):
+        if m==wc.WM_CHAR and w==22:
+            try:
+                fmt=13 if not received else 17
+                clipboard.OpenClipboard(h)
+                try: data=clipboard.GetClipboardData(fmt)
+                finally: clipboard.CloseClipboard()
+                received.append(data)
+            except Exception as e: received.append(str(e))
+            return 0
+        return gui.DefWindowProc(h,m,w,l)
+    cls=gui.WNDCLASS()
+    cls.lpszClassName="PasteTest"
+    cls.lpfnWndProc=handler
+    cls.hInstance=gui.GetModuleHandle(None)
+    atom=gui.RegisterClass(cls)
+    h=gui.CreateWindowEx(wc.WS_EX_TOPMOST,atom,"Remote paste test",wc.WS_OVERLAPPEDWINDOW|wc.WS_VISIBLE,30,30,500,300,0,0,cls.hInstance,None)
+    clipboard.OpenClipboard(h)
+    clipboard.EmptyClipboard()
+    clipboard.CloseClipboard()
+    Path("paste-ready.flag").touch()
+    for i,(wanted,flag) in enumerate([(TEXT,"paste-files.flag"),(DIB,"paste-received.flag")]):
+        end=time.monotonic()+110
+        while len(received)<=i and time.monotonic()<end:
+            foreground(h)
+            gui.PumpWaitingMessages()
+            time.sleep(.01)
+        require(len(received)>i,"No Ctrl+V at target")
+        got=received[i]
+        record(f"Remote paste {i} type={type(got)} length={len(got)}")
+        require(got==wanted,"Remote mismatch "+repr(got[:80]))
+        record("PASS "+("Traditional Chinese CRLF emoji" if not i else "DIBV5 SHA256 "+sha256(got).hexdigest()))
+        Path(flag).touch()
 
 if __name__ == "__main__":
     require(os.getenv("RUNNER_ENVIRONMENT") == "github-hosted" and os.getenv("GITHUB_ACTIONS") == "true"

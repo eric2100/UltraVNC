@@ -1,8 +1,8 @@
 name: UltraVNC x64 two Windows hosts
-run-name: PR 449 Windows pair and monitor placement
+run-name: 1.8.4.8-2 live Unicode and bitmap paste
 on:
   push:
-    branches: [qa/pr449-pair-76bf306f]
+    branches: [qa/live-paste-1848-2]
     paths:
       - '.github/workflows/windows-live.yml'
       - 'tests/zh-tw-live/**'
@@ -11,7 +11,7 @@ permissions:
   actions: read
 jobs:
   windows:
-    if: github.repository == 'eric2100/UltraVNC' && github.ref == 'refs/heads/qa/pr449-pair-76bf306f'
+    if: github.repository == 'eric2100/UltraVNC' && github.ref == 'refs/heads/qa/live-paste-1848-2'
     runs-on: ${{ matrix.image }}
     timeout-minutes: 68
     strategy:
@@ -45,29 +45,15 @@ jobs:
           python -V
           python -m pip install --disable-pip-version-check --only-binary=:all: iroh==1.2.0 psutil==7.0.0 pywin32 pywinauto==0.6.9
           if ($LASTEXITCODE) {throw "Dependencies"}
-      - name: Get pinned WinVNC server
-        if: matrix.role == 'server'
+      - name: Verify candidate
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ./get.ps1
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        if: matrix.role == 'viewer'
-        with:
-          ref: 76bf306f30c391664206246bb4cb22ec6c2e7b3e
-          path: src
-          submodules: true
-          persist-credentials: false
-      - name: Configure extended desktop
-        if: matrix.role == 'viewer'
-        run: ./displays.ps1
-      - name: Build exact Viewer
-        if: matrix.role == 'viewer'
-        working-directory: src
-        shell: cmd
         run: |
-          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
-          vcpkg integrate install || exit /b 1
-          msbuild vncviewer\vncviewer.sln /nologo /m:2 /v:minimal /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:VcpkgTriplet=x64-windows-static || exit /b 1
+          curl.exe -fsSL --retry 3 -H "Authorization: Bearer $env:GH_TOKEN" https://api.github.com/repos/eric2100/UltraVNC/actions/artifacts/18376964788/zip -o setup.zip
+          if ((Get-FileHash setup.zip).Hash -ne 'ab59e6ad5636e8e173ab8c8c25cb1d9deb4141a1ed0bfb8c5aaa1c5f1dde86b0') {throw 'Artifact digest'}
+          Expand-Archive setup.zip candidate
+          Copy-Item (Get-ChildItem candidate -Recurse -Filter UltraVNC-1.8.4.8-2-x64-zh-TW-Enhanced-Setup.exe).FullName setup.exe
+          Get-FileHash setup.exe
       - name: Create a one-run peer identity
         run: python -u pair.py identity
       - name: Publish only the ephemeral public identity and relay address
