@@ -117,7 +117,6 @@ jobs:
       LAB_ROLE: ${{ matrix.role }}
       PAIR: ${{ github.run_id }}-${{ github.run_attempt }}
       VNC_PORT: '5900'
-      RUNNER_ENVIRONMENT: ${{ runner.environment }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -164,9 +163,13 @@ jobs:
           name: public-${{ matrix.peer }}-${{ env.PAIR }}
           path: tests/zh-tw-live/peer
       - name: Real Ctrl+V of text and DIBV5 between separate Windows VMs
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           if ($env:LAB_ROLE -eq 'viewer') { Start-Sleep -Seconds 12 }
           python -u pair.py test
       - name: Stop the temporary loopback WinVNC service
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
         if: always() && matrix.role == 'server'
         run: ./upgrade.ps1 -Phase Cleanup
