@@ -14,7 +14,7 @@ HARNESS = r'''
 #include <cstdlib>
 #include <new>
 using CARD32 = unsigned long;
-constexpr CARD32 clipRequest = 0x04000000;
+constexpr CARD32 clipRequest = 0x02000000, clipText = 1, clipDIB = 8;
 constexpr int rfbClientCutText = 6, sz_rfbClientCutTextMsg = 8;
 struct rfbClientCutTextMsg { BYTE type, pad[3]; CARD32 length; };
 CARD32 Swap32IfLE(CARD32 value) { return value; }
@@ -53,6 +53,7 @@ struct ClipboardHolder {
 };
 struct ExtendedClipboardDataMessage {
     std::vector<BYTE> data = std::vector<BYTE>(4);
+    bool HasFlag(CARD32 flag) { return flag == clipText; }
     void Reset() {}
     int GetDataLength() { return (int)data.size(); }
     int GetRemainingLength() { return 4; }
@@ -69,6 +70,7 @@ struct ClipboardData {
     int m_lengthText = 2, m_lengthRTF = 0, m_lengthHTML = 0, m_lengthDIB = 0;
     BYTE *m_pDataText = text, *m_pDataRTF = nullptr, *m_pDataHTML = nullptr, *m_pDataDIB = nullptr;
     bool Load(HWND, bool) { ++loads; return loadOK; }
+    CARD32 Formats() const { return clipText; }
     DWORD ExtendedCRC() { return 123; }
     bool Decode(ExtendedClipboardDataMessage&) { insideRestore = true; return true; }
     bool Restore(HWND, ExtendedClipboardDataMessage&, const DWORD* expectedSequence = nullptr);
@@ -85,6 +87,8 @@ struct Clipboard {
 struct Options { bool m_DisableClipboard = false, m_ViewOnly = false; };
 struct Transfer { bool m_fFileTransferRunning = false, m_fFileUploadRunning = false, m_fFileDownloadRunning = false; };
 struct ClientConnection {
+    DWORD m_sentSequence = 0;
+    void CancelContentPaste() {}
     FIELDS
     Options opts, *m_opts = &opts;
     Transfer transfer, *m_pFileTransfer = &transfer;
