@@ -13,7 +13,8 @@
 - 繁中 WebViewer、中繼器管理頁面及命令列工具。
 - SecureVNCPlugin 設定視窗由 Server 套用翻譯，建置時沿用官方簽章外掛。
 - 單一 x64 Inno Setup 提供一般安裝與遠端更新，介面依 Windows 設定切換淺色與深色。在被控端選擇「遠端更新部署」後，Windows 工作排程器會在背景完成更新。VNC 連線會在服務重啟時暫時中斷，確認服務恢復後安裝視窗會自動關閉，之後可用原設定重新連線。若更新失敗或逾時，視窗會保留提示。更新失敗時會嘗試還原舊檔並重新啟動服務。更新結果記錄在安裝目錄的 `update-backup-*` 資料夾內的 `update.log`。如果還沒建立備份目錄便失敗，請查看 `%ProgramData%\UltraVNC-RemoteUpdate-*` 內的同名記錄。
-- 安裝 Viewer 或 Server 後，可從開始功能表「檢查 UltraVNC 更新」或「UltraVNC 自動更新設定」操作。一般權限無參數啟動已安裝的 Viewer 時，會在背景檢查[正式發布版本](https://github.com/eric2100/UltraVNC/releases)。可攜版、命令列連線與系統管理員啟動不觸發 Viewer 自動檢查。Server 保留通知區選單。
+- 安裝 Viewer 或 Server 後，可從開始功能表「檢查 UltraVNC 更新」或「UltraVNC 自動更新設定」操作。一般權限無參數啟動已安裝的 Viewer 時，會在背景檢查[可用版本](https://github.com/eric2100/UltraVNC/releases)。可攜版、命令列連線與系統管理員啟動不觸發 Viewer 自動檢查。Server 保留通知區選單。
+- Server 與 Viewer 共用目前 Windows 使用者的「UltraVNC 自動更新設定」。預設只更新正式版，可選「正式版及 Beta 測試版」納入 GitHub 預發行版與 -dev 版。手動與自動檢查使用相同選項，切回正式版不會降版。兩端共用同一個安裝包，不會各自重複下載。
 - 每位使用者預設每日檢查一次。選「否」延到下次每日檢查，網路失敗後最快 30 分鐘可再次觸發。手動檢查不受限。確認下載後會核對 GitHub SHA-256，再由使用者核准安裝。更新服務可能中斷連線。
 - 遠端相容性仍在測試，包含曾出現通過密碼驗證後逾時的情況。
 

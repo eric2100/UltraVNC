@@ -1,4 +1,4 @@
-name: Build zh-TW Viewer update preview
+name: Build zh-TW Server and Viewer channel preview
 on:
   push:
     branches: [qa/viewer-update-1848]
@@ -57,9 +57,23 @@ jobs:
           }
           if ((Get-FileHash -LiteralPath 'verify/{app}/vncviewer.exe').Hash -ne (Get-FileHash vncviewer/x64/Release/vncviewer.exe).Hash) { throw 'Stale viewer' }
           Get-FileHash $setup
+      - name: Verify installed Server and Viewer independently
+        shell: powershell
+        run: |
+          $setup = (Get-Item out/zh-tw/*Setup.exe).FullName
+          foreach ($kind in 'viewer','server') {
+            $dst = "C:\UVNC-$kind"
+            $proc = Start-Process $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LANG=en',"/DIR=$dst","/TYPE=$kind",'/TASKS=""') -PassThru -Wait
+            if ($proc.ExitCode) { throw "Install $kind failed $($proc.ExitCode)" }
+            $binary = if ($kind -eq 'viewer') {'vncviewer.exe'} else {'winvnc.exe'}
+            if (!(Test-Path "$dst\$binary")) { throw "Missing $binary" }
+            if ((Get-FileHash "$dst\Update-Check.ps1").Hash -ne (Get-FileHash installer/zh-tw/Update-Check.ps1).Hash) { throw 'Updater mismatch' }
+            & ./tests/update_channels.ps1 "$dst\Update-Check.ps1"
+            Write-Host "PASS installed $kind channels"
+          }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ViewerUpdatePreview-1.8.4.8-2
+          name: UpdateChannels-1.8.4.8-2
           path: out/zh-tw/*Setup.exe
           if-no-files-found: error
           retention-days: 14

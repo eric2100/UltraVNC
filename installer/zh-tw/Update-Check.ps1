@@ -16,9 +16,12 @@ $settingsKey = 'HKCU:\Software\UltraVNC\TraditionalChineseUpdate'
 $messages = if ($TraditionalChinese) {
     @{
         Title = 'UltraVNC 繁中加強版更新'
-        Settings = "目前每日自動檢查更新：{0}。{1}{1}要啟用自動檢查嗎？{1}選「否」即可停用。"
-        Enabled = '已啟用'
-        Disabled = '已停用'
+        Settings = '每日自動檢查更新'
+        Stable = '只更新正式版（建議）'
+        Beta = '正式版及 Beta 測試版'
+        Save = '儲存'
+        Cancel = '取消'
+        Hint = 'Server 與 Viewer 共用設定。Beta 可能不穩定，切回正式版不會降版。'
         Latest = '目前版本 {0} 已是最新可用的繁中加強版。'
         Available = '已發布 {0}（目前是 {1}）。{2}{2}要下載並開啟安裝程式嗎？選「否」可延至下次每日檢查。若選擇遠端更新，服務重啟時 VNC 會暫時中斷。'
         Failed = '更新檢查或下載失敗。請稍後重試。'
@@ -26,9 +29,12 @@ $messages = if ($TraditionalChinese) {
 } else {
     @{
         Title = 'UltraVNC Traditional Chinese Edition Update'
-        Settings = 'Daily update checks: {0}.{1}{1}Enable automatic checks?{1}Choose No to disable them.'
-        Enabled = 'enabled'
-        Disabled = 'disabled'
+        Settings = 'Check automatically once a day'
+        Stable = 'Stable releases only (recommended)'
+        Beta = 'Stable and Beta releases'
+        Save = 'Save'
+        Cancel = 'Cancel'
+        Hint = 'Shared by Server and Viewer. Beta builds may be unstable. Switching back does not downgrade.'
         Latest = 'Version {0} is the newest available build of this edition.'
         Available = 'Version {0} is available (installed: {1}).{2}{2}Download and open Setup? Choose No to defer until the next daily check. A remote update briefly disconnects VNC while the service restarts.'
         Failed = 'The update check or download failed. Try again later.'
@@ -46,14 +52,17 @@ function Get-ForkVersion {
 }
 
 function Find-ForkUpdate {
-    param($Releases, [string]$InstalledTag)
+    param($Releases, [string]$InstalledTag, [ValidateSet('Stable','Beta')][string]$Channel = 'Stable')
 
     $installed = Get-ForkVersion $InstalledTag
     if (-not $installed) { throw 'Invalid installed release tag.' }
     $candidates = foreach ($release in $Releases) {
-        if (-not $release -or $release.draft -or ($release.PSObject.Properties['prerelease'] -and $release.prerelease)) { continue }
+        if (-not $release -or $release.draft) { continue }
         $version = Get-ForkVersion $release.tag_name
-        if (-not $version -or $version.Base -lt $installed.Base -or
+        if (-not $version) { continue }
+        $preview = (-not $version.Stable) -or ($release.PSObject.Properties['prerelease'] -and $release.prerelease)
+        if ($preview -and $Channel -ne 'Beta') { continue }
+        if ($version.Base -lt $installed.Base -or
             ($version.Base -eq $installed.Base -and ($version.Stable -lt $installed.Stable -or
                 ($version.Stable -eq $installed.Stable -and $version.Revision -le $installed.Revision)))) { continue }
 
@@ -70,7 +79,7 @@ function Find-ForkUpdate {
             $asset.size -gt 0 -and $asset.size -le 128MB -and
             $asset.PSObject.Properties['digest'] -and $asset.digest -cmatch '\Asha256:[a-fA-F0-9]{64}\z') {
             [pscustomobject]@{
-                Tag = $release.tag_name; Base = $version.Base; Stable = $version.Stable; Revision = $version.Revision
+                Preview = $preview; Tag = $release.tag_name; Base = $version.Base; Stable = $version.Stable; Revision = $version.Revision
                 Name = $assetName; Url = $download; Size = [long]$asset.size; Hash = $asset.digest.Substring(7)
             }
         }
@@ -183,15 +192,59 @@ function Test-UpdateDue {
     return $true
 }
 
+function New-UpdateForm {
+    param([bool]$Enabled, [string]$Channel)
+    $form = New-Object Windows.Forms.Form
+    $form.Text = $messages.Title
+    $form.StartPosition = 'CenterScreen'
+    $form.FormBorderStyle = 'FixedDialog'
+    $form.MaximizeBox = $false
+    $form.MinimizeBox = $false
+    $form.ClientSize = New-Object Drawing.Size(440,206)
+    $auto = New-Object Windows.Forms.CheckBox
+    $auto.Name = 'Daily'
+    $auto.Text = $messages.Settings
+    $auto.Checked = $Enabled
+    $auto.SetBounds(18,14,402,26)
+    $list = New-Object Windows.Forms.ComboBox
+    $list.Name = 'Channel'
+    $list.AccessibleName = 'Update channel'
+    $list.DropDownStyle = 'DropDownList'
+    $list.Items.AddRange([object[]]@($messages.Stable,$messages.Beta))
+    $list.SelectedIndex = [int]($Channel -eq 'Beta')
+    $list.SetBounds(18,52,402,28)
+    $hint = New-Object Windows.Forms.Label
+    $hint.Text = $messages.Hint
+    $hint.SetBounds(18,92,402,60)
+    $ok = New-Object Windows.Forms.Button
+    $ok.Text = $messages.Save
+    $ok.DialogResult = 'OK'
+    $ok.SetBounds(214,160,98,30)
+    $cancel = New-Object Windows.Forms.Button
+    $cancel.Text = $messages.Cancel
+    $cancel.DialogResult = 'Cancel'
+    $cancel.SetBounds(322,160,98,30)
+    $form.Controls.AddRange([Windows.Forms.Control[]]@($auto,$list,$hint,$ok,$cancel))
+    $form.AcceptButton = $ok
+    $form.CancelButton = $cancel
+    return $form
+}
+
 function Invoke-ForkUpdate {
     if ([Security.Principal.WindowsIdentity]::GetCurrent().IsSystem -or
         [Diagnostics.Process]::GetCurrentProcess().SessionId -eq 0) { return }
     Add-Type -AssemblyName System.Windows.Forms
     $automaticEnabled = (Get-UpdateSetting Automatic) -ne 0
+    $channel = if ((Get-UpdateSetting Channel) -eq 'Beta') { 'Beta' } else { 'Stable' }
     if ($Mode -eq 'Settings') {
-        $state = if ($automaticEnabled) { $messages.Enabled } else { $messages.Disabled }
-        $choice = Show-UpdateMessage ($messages.Settings -f $state, [Environment]::NewLine) 'YesNoCancel' 'Question'
-        if ($choice -in @('Yes', 'No')) { Set-UpdateSetting Automatic DWord ([int]($choice -eq 'Yes')) }
+        $form = New-UpdateForm $automaticEnabled $channel
+        try {
+            if ($form.ShowDialog() -eq 'OK') {
+                $next = if ($form.Controls['Channel'].SelectedIndex -eq 1) { 'Beta' } else { 'Stable' }
+                Set-UpdateSetting Channel String $next
+                Set-UpdateSetting Automatic DWord ([int]$form.Controls['Daily'].Checked)
+            }
+        } finally { $form.Dispose() }
         return
     }
 
@@ -202,22 +255,28 @@ function Invoke-ForkUpdate {
         try { $locked = $mutex.WaitOne(0) }
         catch [Threading.AbandonedMutexException] { $locked = $true }
         if (-not $locked) { return }
+        $checkKey = "LastCheck$channel"
+        $attemptKey = "LastAttempt$channel"
         if ($Mode -eq 'Automatic') {
-            if (-not (Test-UpdateDue $automaticEnabled (Get-UpdateSetting LastCheck) (Get-UpdateSetting LastAttempt) ([datetime]::UtcNow.Ticks))) { return }
+            if (-not (Test-UpdateDue $automaticEnabled (Get-UpdateSetting $checkKey) (Get-UpdateSetting $attemptKey) ([datetime]::UtcNow.Ticks))) { return }
         }
-        Set-UpdateSetting LastAttempt QWord ([datetime]::UtcNow.Ticks)
+        Set-UpdateSetting $attemptKey QWord ([datetime]::UtcNow.Ticks)
 
         $headers = @{ Accept = 'application/vnd.github+json'; 'User-Agent' = 'UltraVNC-zh-TW-Updater' }
         $releases = Invoke-RestMethod -Uri $releaseApi -UseBasicParsing -MaximumRedirection 0 -TimeoutSec 20 -Headers $headers
-        $update = Find-ForkUpdate $releases $installedTag
-        Set-UpdateSetting LastCheck QWord ([datetime]::UtcNow.Ticks)
+        $update = Find-ForkUpdate $releases $installedTag $channel
+        Set-UpdateSetting $checkKey QWord ([datetime]::UtcNow.Ticks)
         if (-not $update) {
             if ($Mode -eq 'Check') { $null = Show-UpdateMessage ($messages.Latest -f $installedTag) }
             return
         }
         # Declining defers until the next daily check. Manual checks always work.
-        $choice = Show-UpdateMessage ($messages.Available -f $update.Tag, $installedTag, [Environment]::NewLine) 'YesNo' 'Question'
-        if ($choice -eq 'Yes') { Start-VerifiedSetup $update }
+        $label = if ($update.Preview) { "$($update.Tag) [Beta]" } else { $update.Tag }
+        $choice = Show-UpdateMessage ($messages.Available -f $label, $installedTag, [Environment]::NewLine) 'YesNo' 'Question'
+        if ($choice -eq 'Yes') {
+            if ($update.Preview -and (Get-UpdateSetting Channel) -ne 'Beta') { return }
+            Start-VerifiedSetup $update
+        }
     } catch {
         [Diagnostics.Trace]::WriteLine($_.Exception.Message)
         if ($Mode -eq 'Check' -or $choice -eq 'Yes') {

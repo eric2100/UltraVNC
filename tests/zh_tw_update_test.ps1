@@ -58,29 +58,29 @@ $first = 'v1.8.4.6-dev-6'
 $second = 'v1.8.4.6-dev-7'
 $buildName = 'UltraVNC-1.8.4.6-dev-7-x64-zh-TW-Enhanced-Setup.exe'
 $current = New-TestRelease $second $buildName
-if ((Find-ForkUpdate $current $first).Name -cne $buildName) { throw 'Revisioned download missing' }
-if (Find-ForkUpdate $current $second) { throw 'Same release offered' }
+if ((Find-ForkUpdate $current $first Beta).Name -cne $buildName) { throw 'Revisioned download missing' }
+if (Find-ForkUpdate $current $second Beta) { throw 'Same release offered' }
 $old = New-TestRelease 'v1.8.4.7-dev.2' 'UltraVNC-1.8.4.7-dev.2-x64-zh-TW-Enhanced-Setup.exe'
-if (Find-ForkUpdate $old $first) { throw 'Incorrect old version numbering offered' }
+if (Find-ForkUpdate $old $first Beta) { throw 'Incorrect old version numbering offered' }
 $current.assets[0].digest = 'invalid'
-if (Find-ForkUpdate $current $first) { throw 'Invalid asset accepted' }
-if (Find-ForkUpdate (New-TestRelease $second @($buildName, $buildName)) $first) { throw 'Duplicate assets accepted' }
+if (Find-ForkUpdate $current $first Beta) { throw 'Invalid asset accepted' }
+if (Find-ForkUpdate (New-TestRelease $second @($buildName, $buildName)) $first Beta) { throw 'Duplicate assets accepted' }
 foreach ($invalid in $buildName.Replace('dev-7','dev-6'), $buildName.Replace('dev-7','dev-07'),
          $buildName.Replace('dev-7','dev-70'), $buildName.Replace('x64','x86'), ($buildName + '.zip'),
          $buildName.ToLowerInvariant()) {
-    if (Find-ForkUpdate (New-TestRelease $second $invalid) $first) { throw "Accepted mismatched file $invalid" }
+    if (Find-ForkUpdate (New-TestRelease $second $invalid) $first Beta) { throw "Accepted mismatched file $invalid" }
 }
 foreach ($invalidTag in 'v1.8.4.6-dev-07','v1.08.4.6-dev-7','v1.8.4.6-dev-7-beta','v1.8.4.7-dev.2') {
     if (Get-ForkVersion $invalidTag) { throw "Accepted tag $invalidTag" }
 }
 $current = New-TestRelease $second $buildName
 $current.assets[0].browser_download_url = $current.assets[0].browser_download_url.Replace($second,$first)
-if (Find-ForkUpdate $current $first) { throw 'Download from the wrong tag accepted' }
+if (Find-ForkUpdate $current $first Beta) { throw 'Download from the wrong tag accepted' }
 $ninth = New-TestRelease 'v1.8.4.6-dev-9' $buildName.Replace('dev-7','dev-9')
 $tenth = New-TestRelease 'v1.8.4.6-dev-10' $buildName.Replace('dev-7','dev-10')
-if ((Find-ForkUpdate @($ninth, $tenth) $first).Tag -cne $tenth.tag_name) { throw 'Numeric revision sort failed' }
+if ((Find-ForkUpdate @($ninth, $tenth) $first Beta).Tag -cne $tenth.tag_name) { throw 'Numeric revision sort failed' }
 $stable = New-TestRelease 'v1.8.4.6-1' ($buildName.Replace('-dev-7','-1'))
-if ((Find-ForkUpdate @($tenth,$stable) $first).Tag -cne $stable.tag_name) { throw 'Stable edition must supersede dev' }
+if ((Find-ForkUpdate @($tenth,$stable) $first Beta).Tag -cne $stable.tag_name) { throw 'Stable edition must supersede dev' }
 if (Find-ForkUpdate $tenth $stable.tag_name) { throw 'Dev downgrade offered' }
 Write-Host 'PASS new fork tag, numeric revision, stable ordering, old-tag rejection, asset verification'
 
@@ -88,7 +88,7 @@ Write-Host 'PASS new fork tag, numeric revision, stable ordering, old-tag reject
 $newSourceTag = 'v1.8.4.8-2'
 $newSourceName = 'UltraVNC-1.8.4.8-2-x64-zh-TW-Enhanced-Setup.exe'
 $newSourceRelease = New-TestRelease $newSourceTag $newSourceName
-if ((Find-ForkUpdate @($tenth,$newSourceRelease) $second).Tag -cne $newSourceTag) { throw 'Source-version upgrade not selected' }
+if ((Find-ForkUpdate @($tenth,$newSourceRelease) $second Beta).Tag -cne $newSourceTag) { throw 'Source-version upgrade not selected' }
 if (Find-ForkUpdate @($tenth,$stable,$newSourceRelease) $newSourceTag) { throw 'Downgrade or same-version update offered' }
 Write-Host 'PASS 1.8.4.6-dev-7 to 1.8.4.8-2 migration and downgrade rejection'
 
@@ -103,3 +103,11 @@ if (!(Test-UpdateDue $true ($now+1) ($now+1) $now)) { throw 'Clock rollback' }
 $newSourceRelease | Add-Member -Force -NotePropertyName prerelease -NotePropertyValue $true
 if (Find-ForkUpdate $newSourceRelease $second) { throw 'Preview offered' }
 Write-Host 'PASS check policy and prerelease exclusion'
+
+if (Find-ForkUpdate $tenth $first) { throw 'Dev leaked to stable' }
+if ((Find-ForkUpdate $newSourceRelease $second Beta).Tag -ne $newSourceTag) { throw 'Beta excluded' }
+if ((Find-ForkUpdate @($stable,$newSourceRelease) $first Stable).Tag -ne $stable.tag_name) { throw 'Stable filtering' }
+if ((Find-ForkUpdate @($stable,$newSourceRelease) $first Beta).Tag -ne $newSourceTag) { throw 'Beta ordering' }
+$newSourceRelease.draft = $true
+if (Find-ForkUpdate $newSourceRelease $second Beta) { throw 'Draft accepted' }
+Write-Host 'PASS stable, prerelease, dev, draft and mixed channels'
