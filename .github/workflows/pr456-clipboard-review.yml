@@ -11,13 +11,13 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: ce86ffc99f7ec6b6adb2f75214de829b4ec560c1
+          ref: 557fba3d747bfe0f0244a23ee01281484edbcded
           fetch-depth: 0
           persist-credentials: false
       - name: Verify immutable candidate and test
         run: |
-          test "$(git rev-parse HEAD)" = "ce86ffc99f7ec6b6adb2f75214de829b4ec560c1"
-          test "$(git rev-parse 'HEAD^{tree}')" = "cce1106ef43f40d573d3f68d06088b8122bc33a9"
+          test "$(git rev-parse HEAD)" = "557fba3d747bfe0f0244a23ee01281484edbcded"
+          test "$(git rev-parse 'HEAD^{tree}')" = "b7591d76af2b31394d4845cae738baee5d09b87f"
           git -c core.whitespace=cr-at-eol diff --check 9fc12afbfb743544e7dc501641f042a7075c1571 HEAD
           python3 tests/content_paste_test.py
   regression-windows:
@@ -29,14 +29,14 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: ce86ffc99f7ec6b6adb2f75214de829b4ec560c1
+          ref: 557fba3d747bfe0f0244a23ee01281484edbcded
           fetch-depth: 0
           persist-credentials: false
       - name: Verify source and install zlib
         shell: pwsh
         run: |
-          if ((git rev-parse HEAD) -ne 'ce86ffc99f7ec6b6adb2f75214de829b4ec560c1') { throw 'Wrong candidate' }
-          if ((git rev-parse 'HEAD^{tree}') -ne 'cce1106ef43f40d573d3f68d06088b8122bc33a9') { throw 'Wrong tree' }
+          if ((git rev-parse HEAD) -ne '557fba3d747bfe0f0244a23ee01281484edbcded') { throw 'Wrong candidate' }
+          if ((git rev-parse 'HEAD^{tree}') -ne 'b7591d76af2b31394d4845cae738baee5d09b87f') { throw 'Wrong tree' }
           Set-Location $env:RUNNER_TEMP
           vcpkg install zlib:x64-windows-static --classic --x-install-root="$env:GITHUB_WORKSPACE/vcpkg_test"
           if ($LASTEXITCODE) { throw 'zlib build failed' }
@@ -57,15 +57,15 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: ce86ffc99f7ec6b6adb2f75214de829b4ec560c1
+          ref: 557fba3d747bfe0f0244a23ee01281484edbcded
           submodules: true
           fetch-depth: 0
           persist-credentials: false
       - name: Verify candidate source
         shell: pwsh
         run: |
-          if ((git rev-parse HEAD) -ne 'ce86ffc99f7ec6b6adb2f75214de829b4ec560c1') { throw 'Wrong candidate' }
-          if ((git rev-parse 'HEAD^{tree}') -ne 'cce1106ef43f40d573d3f68d06088b8122bc33a9') { throw 'Wrong tree' }
+          if ((git rev-parse HEAD) -ne '557fba3d747bfe0f0244a23ee01281484edbcded') { throw 'Wrong candidate' }
+          if ((git rev-parse 'HEAD^{tree}') -ne 'b7591d76af2b31394d4845cae738baee5d09b87f') { throw 'Wrong tree' }
       - name: Build production Windows x64 Viewer and WinVNC
         shell: cmd
         run: |
@@ -74,11 +74,99 @@ jobs:
           set "ARGS=/nologo /m:2 /v:minimal /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:VcpkgTriplet=x64-windows-static"
           msbuild vncviewer\vncviewer.sln %ARGS% || exit /b 1
           msbuild winvnc\winvnc.sln %ARGS% || exit /b 1
+      - name: Stage the exact release binaries and hashes
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path exact-bins | Out-Null
+          foreach ($exe in 'vncviewer.exe','winvnc.exe','createpassword.exe') {
+            $files=@(Get-ChildItem vncviewer,winvnc -Recurse -File -Filter $exe | Where-Object { $_.FullName -match '\\x64\\Release\\' })
+            if ($files.Count -ne 1) { $files | Format-Table FullName; throw "Expected one freshly built $exe" }
+            Copy-Item $files[0].FullName "exact-bins/$exe"
+          }
+          Set-Content -NoNewline -LiteralPath exact-bins/source.txt -Value (git rev-parse HEAD)
+          Get-ChildItem exact-bins -Filter '*.exe' | ForEach-Object { "$( (Get-FileHash $_.FullName).Hash ) $($_.Name)" } | Set-Content exact-bins/hashes.txt
+          Get-Content exact-bins/hashes.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: PR456-exact-windows-binaries
-          path: |
-            vncviewer/x64/Release/vncviewer.exe
-            winvnc/winvnc/x64/Release/winvnc.exe
+          path: exact-bins
           if-no-files-found: error
           retention-days: 7
+  live-windows:
+    needs: build-windows
+    if: github.repository == 'eric2100/UltraVNC'
+    runs-on: windows-2025
+    timeout-minutes: 18
+    permissions:
+      actions: read
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - role: server
+            peer: viewer
+          - role: viewer
+            peer: server
+    defaults:
+      run:
+        working-directory: tests/zh-tw-live
+        shell: pwsh
+    env:
+      PYTHONUTF8: '1'
+      LAB_ROLE: ${{ matrix.role }}
+      PAIR: ${{ github.run_id }}-${{ github.run_attempt }}
+      VNC_PORT: '5900'
+      RUNNER_ENVIRONMENT: ${{ runner.environment }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: tests/zh-tw-live
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: PR456-exact-windows-binaries
+          path: tests/zh-tw-live/candidate
+      - name: Verify exact source artifact and hashes
+        run: |
+          if ((Get-Content candidate/source.txt -Raw).Trim() -ne '557fba3d747bfe0f0244a23ee01281484edbcded') { throw 'Wrong binary source' }
+          foreach ($line in Get-Content candidate/hashes.txt) {
+            $hash,$file = $line -split ' '
+            if ((Get-FileHash "candidate/$file").Hash -ne $hash) { throw "Wrong $file" }
+          }
+          Get-Content candidate/hashes.txt
+      - name: Install test harness dependencies
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: iroh==1.2.0 psutil==7.0.0 pywin32 pywinauto==0.6.9
+          if ($LASTEXITCODE) { throw 'Dependency installation failed' }
+      - name: Create ephemeral peer identity
+        run: python -u pair.py identity
+      - name: Publish only ephemeral public identity
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: public-${{ matrix.role }}-${{ env.PAIR }}
+          path: tests/zh-tw-live/public.txt
+          if-no-files-found: error
+          retention-days: 1
+      - name: Wait for the other Windows runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED: public-${{ matrix.peer }}-${{ env.PAIR }}
+        run: |
+          for ($attempt=0; $attempt -lt 100; $attempt++) {
+            $items=gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID/artifacts" --jq '.artifacts[].name'
+            if ($items -contains $env:EXPECTED) { exit 0 }
+            Start-Sleep -Seconds 5
+          }
+          throw 'Peer did not start'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: public-${{ matrix.peer }}-${{ env.PAIR }}
+          path: tests/zh-tw-live/peer
+      - name: Real Ctrl+V of text and DIBV5 between separate Windows VMs
+        run: |
+          if ($env:LAB_ROLE -eq 'viewer') { Start-Sleep -Seconds 12 }
+          python -u pair.py test
+      - name: Stop the temporary loopback WinVNC service
+        if: always() && matrix.role == 'server'
+        run: ./upgrade.ps1 -Phase Cleanup
