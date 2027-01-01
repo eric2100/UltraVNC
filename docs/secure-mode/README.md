@@ -28,10 +28,19 @@
 
 [安裝包建置](https://github.com/eric2100/UltraVNC/actions/runs/53123509926) · [Windows Server 2025 雙機登入](https://github.com/eric2100/UltraVNC/actions/runs/53124514970)
 
-兩台獨立 Windows 主機以臨時憑證、拋棄式帳號和實際 Viewer、WinVNC 服務驗證。安全登入成功、指紋錯誤拒絕、密碼錯誤拒絕、僅傳統模式時拒絕降級、兩端手動還原傳統登入成功。測試程式直接呼叫註冊與連線介面，未涵蓋此處的互動腳本或 observer 權限。腳本的舊版檢查只用於避免選錯檔案，不能驗證程式來源。
+兩台獨立 Windows 主機以臨時憑證、拋棄式帳號和實際 Viewer、WinVNC 服務驗證。安全登入成功、指紋錯誤拒絕、密碼錯誤拒絕、僅傳統模式時拒絕降級、兩端手動還原傳統登入成功。原始測試程式直接呼叫註冊與連線介面；另在 [observer 雙機權限測試](https://github.com/eric2100/UltraVNC/actions/runs/53176488598) 與 [擴充剪貼簿及檔案指令](https://github.com/eric2100/UltraVNC/actions/runs/53177210688) 中，使用原候選安裝包實際驗證 operator 可操作且 observer 的鍵鼠／剪貼簿寫入／建立目錄遭伺服器拒絕，畫面仍可取得；這不代表 observer 無法讀取伺服器剪貼簿，也未驗證所有其他 RFB 擴充。
+
+完整 GUI 候選會另驗證已安裝的密碼設定及指紋啟動腳本，以及 128 字元原生登入對話框。腳本的舊版檢查只用於避免選錯檔案，不能驗證程式來源。
 
 若在隔離實驗室缺少憑證，可在 Server 的系統管理員 PowerShell 先執行以下指令，自行替換測試機名稱。請妥善保護私鑰。
 ```powershell
 $cert = New-SelfSignedCertificate -DnsName 'server.example.org' -CertStoreLocation Cert:\LocalMachine\My -KeyAlgorithm RSA -KeyLength 2048 -KeySpec KeyExchange -Provider 'Microsoft RSA SChannel Cryptographic Provider'
 $cert.Thumbprint
 ```
+
+## 尚未完成的安全發布條件
+
+- 憑證 pin 模式確認精確 SHA-256 指紋與有效期間，與 CA 信任鏈及撤銷查核是不同的政策。若需企業 CA，可另外提供明確的 CA + pin 嚴格模式；現有自簽憑證模式不應被默默撤回。
+- 自動更新會限制 GitHub HTTPS 下載來源、核對大小與發行資產 digest，但 digest 亦由相同發行來源提供，不能取代獨立信任的程式簽章。正式版應建立可信的 Authenticode 或簽署更新清單政策，再測試拒收未知或撤銷簽章。
+- 目前更新選擇器比較 canonical tag（基礎、正式／開發、修訂版）；手動遠端更新程式目前僅由 PE 數值版本比較官方基礎號，仍須增加自製修訂與安全功能相容性守門，才能防止不支援 Argon2id 的舊安裝程式覆蓋現有安全設定。
+- 所有實驗都在隔離環境，不將測試候選視為已簽署、可正式部署的版本。

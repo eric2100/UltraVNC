@@ -123,19 +123,20 @@ MaxFPS=5
     if (!$pass.WaitForExit(20000) -or $pass.ExitCode -ne 0 -or !(Read-Settings).passwd) { throw 'Temporary credential setup failed' }
     $cert = New-SelfSignedCertificate -DnsName localhost -CertStoreLocation Cert:\LocalMachine\My -KeyAlgorithm RSA -KeyLength 2048 -KeySpec KeyExchange -Provider 'Microsoft RSA SChannel Cryptographic Provider'
     $key='HKLM:\SOFTWARE\UltraVNC\EnhancedArgon2'
-    New-Item -Path $key -Force | Out-Null
-    Set-ItemProperty $key Certificate $cert.Thumbprint
     $pin = $cert.GetCertHashString([Security.Cryptography.HashAlgorithmName]::SHA256)
     [IO.File]::WriteAllText("$pwd\pin.txt",$pin)
-    $start=[Diagnostics.ProcessStartInfo]::new($binary,'-enroll-operator')
-    $start.UseShellExecute=$false
-    $start.RedirectStandardInput=$true
-    $p=[Diagnostics.Process]::Start($start)
-    $bytes=[Text.Encoding]::ASCII.GetBytes($env:LAB_SECRET)
-    $p.StandardInput.BaseStream.Write($bytes,0,$bytes.Length)
-    $p.StandardInput.Close()
-    if (!$p.WaitForExit(30000) -or $p.ExitCode -or (Get-ItemProperty $key).operator -notlike '$argon2id$*') {throw "Enrollment failed $($p.ExitCode)"}
-    Write-Host 'PASS enrolled disposable Argon2id verifier'
+    $helper = Join-Path $homeDir 'Set-SecureServer.ps1'
+    if ((Get-FileHash -LiteralPath $helper).Hash -ne (Get-FileHash -LiteralPath '../../docs/secure-mode/Set-SecureServer.ps1').Hash) {throw 'Installed enrollment helper mismatch'}
+    foreach ($account in 'operator','observer') {
+        $password=if ($account -eq 'operator') {$env:LAB_SECRET} else {$env:LAB_OBSERVER_SECRET}
+        $expectedLength=if ($account -eq 'operator') {20} else {128}
+        if ($password.Length -ne $expectedLength -or $password -cnotmatch '^[a-f0-9]+$') {throw 'Missing independently generated disposable credential'}
+        $secret=ConvertTo-SecureString -String $password -AsPlainText -Force
+        try { & $helper -Server $binary -Thumbprint $cert.Thumbprint -Account $account -Password $secret } finally {$secret.Dispose()}
+        if ((Get-ItemProperty $key).$account -notlike '$argon2id$*') {throw "Enrollment failed for $account"}
+        Write-Host "PASS installed enrollment helper for $account length $expectedLength"
+    }
+    if ((Get-ItemProperty $key).operator -eq (Get-ItemProperty $key).observer) {throw 'Verifiers not independent'}
     $svcInstall=Start-Process -FilePath $binary -ArgumentList '-install' -WorkingDirectory $homeDir -PassThru
     if (!$svcInstall.WaitForExit(30000)) { throw 'Service registration did not return' }
     if (!(Get-ServerService)) { throw 'Service registration failed' }
@@ -285,7 +286,7 @@ try {
         $times[$step]=$path.LastWriteTimeUtc.ToString('o')
         Log47 "$step $($times[$step])"
     }
-    if ($payload.Count -ne 15) { throw 'Did not capture the complete staged manifest' }
+    if ($payload.Count -ne 18) { throw 'Did not capture the complete staged manifest' }
     foreach ($file in $payload) {
         if ($file.Path -notmatch '^(languages\\)?[A-Za-z0-9_.-]+\.(exe|dll|ps1)$' -or
             (Get-FileHash -LiteralPath (Join-Path $homeDir $file.Path)).Hash -ne $file.Hash) {
@@ -318,7 +319,7 @@ try {
         phases=$times; filesVerified=$payload.Count; settingsPreserved=$keys.Count; backupVerified=$true
         wizardExited=$wizard.HasExited; finishButton=$finish; additionalClicks=0
     } | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 $report
-    Log47 "PASS WinVNC 1.8.4.8 service PID=$newPid, 15 hashes, old backup and settings verified. Wizard exited=$($wizard.HasExited), Finish visible=$finish, clicks after confirmation=0"
+    Log47 "PASS WinVNC 1.8.4.8 service PID=$newPid, 18 hashes, old backup and settings verified. Wizard exited=$($wizard.HasExited), Finish visible=$finish, clicks after confirmation=0"
 } catch {
     Log47 "Wizard diagnostics (no input): $(([UV47UI]::Buttons($script:owners,$true).Caption | Where-Object {$_}) -join ' / ')"
     if (Test-Path $log) { Get-Content $log -Tail 18 }

@@ -6,3 +6,5 @@ Expand-Archive unpack.zip unpack
 New-Item -Type Directory -Force C:\UVNCTest\viewer
 Copy-Item -LiteralPath 'original\{app}\vncviewer.exe' -Destination $env:VIEWER_EXE
 Get-FileHash $env:VIEWER_EXE
+Copy-Item -LiteralPath 'original\{app}\Start-SecureViewer.ps1' -Destination 'C:\UVNCTest\viewer\Start-SecureViewer.ps1'
+if ((Get-FileHash -LiteralPath 'C:\UVNCTest\viewer\Start-SecureViewer.ps1').Hash -ne (Get-FileHash -LiteralPath '../../docs/secure-mode/Start-SecureViewer.ps1').Hash) {throw 'Installed Viewer helper mismatch'}
