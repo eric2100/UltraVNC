@@ -127,15 +127,22 @@ MaxFPS=5
     Set-ItemProperty $key Certificate $cert.Thumbprint
     $pin = $cert.GetCertHashString([Security.Cryptography.HashAlgorithmName]::SHA256)
     [IO.File]::WriteAllText("$pwd\pin.txt",$pin)
-    $start=[Diagnostics.ProcessStartInfo]::new($binary,'-enroll-operator')
-    $start.UseShellExecute=$false
-    $start.RedirectStandardInput=$true
-    $p=[Diagnostics.Process]::Start($start)
-    $bytes=[Text.Encoding]::ASCII.GetBytes($env:LAB_SECRET)
-    $p.StandardInput.BaseStream.Write($bytes,0,$bytes.Length)
-    $p.StandardInput.Close()
-    if (!$p.WaitForExit(30000) -or $p.ExitCode -or (Get-ItemProperty $key).operator -notlike '$argon2id$*') {throw "Enrollment failed $($p.ExitCode)"}
-    Write-Host 'PASS enrolled disposable Argon2id verifier'
+    foreach ($account in 'operator','observer') {
+        $start=[Diagnostics.ProcessStartInfo]::new($binary,"-enroll-$account")
+        $start.UseShellExecute=$false
+        $start.RedirectStandardInput=$true
+        $p=[Diagnostics.Process]::Start($start)
+        $password=if ($account -eq 'operator') {$env:LAB_SECRET} else {$env:LAB_OBSERVER_SECRET}
+        if ($password -cnotmatch '^[a-f0-9]{20}$') {throw 'Missing independently generated disposable credential'}
+        $bytes=[Text.Encoding]::ASCII.GetBytes($password)
+        try {$p.StandardInput.BaseStream.Write($bytes,0,$bytes.Length)} finally {
+            [Array]::Clear($bytes,0,$bytes.Length)
+            $p.StandardInput.Close()
+        }
+        if (!$p.WaitForExit(30000) -or $p.ExitCode -or (Get-ItemProperty $key).$account -notlike '$argon2id$*') {throw "Enrollment failed for $account"}
+        Write-Host "PASS enrolled disposable Argon2id verifier for $account"
+    }
+    if ((Get-ItemProperty $key).operator -eq (Get-ItemProperty $key).observer) {throw 'Verifiers not independent'}
     $svcInstall=Start-Process -FilePath $binary -ArgumentList '-install' -WorkingDirectory $homeDir -PassThru
     if (!$svcInstall.WaitForExit(30000)) { throw 'Service registration did not return' }
     if (!(Get-ServerService)) { throw 'Service registration failed' }

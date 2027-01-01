@@ -1,8 +1,8 @@
 name: UltraVNC x64 two Windows hosts
-run-name: WinVNC Argon2id and pinned Viewer live login
+run-name: WinVNC Argon2id operator and observer permission validation
 on:
   push:
-    branches: [qa/argon2id-secure-1848]
+    branches: [qa/argon2id-observer-1848-20270102]
     paths:
       - '.github/workflows/windows-live.yml'
       - 'tests/zh-tw-live/**'
@@ -11,7 +11,7 @@ permissions:
   actions: read
 jobs:
   windows:
-    if: github.repository == 'eric2100/UltraVNC' && github.ref == 'refs/heads/qa/argon2id-secure-1848'
+    if: github.repository == 'eric2100/UltraVNC' && github.ref == 'refs/heads/qa/argon2id-observer-1848-20270102'
     runs-on: ${{ matrix.image }}
     timeout-minutes: 30
     strategy:
@@ -79,7 +79,7 @@ jobs:
         with:
           name: public-${{ matrix.peer }}-${{ env.PAIR }}
           path: tests/zh-tw-live/peer
-      - name: Test pinned, rejected and traditional sessions
+      - name: Test pinned, observer-restricted, rejected and traditional sessions
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |

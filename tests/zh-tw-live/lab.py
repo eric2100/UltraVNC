@@ -71,7 +71,7 @@ async def session(conn, index, accepted=None):
             while True:
                 data=await reader.read(262144)
                 if not data: break
-                if SERVER and index<=3 and len(prefix)<22:
+                if SERVER and index<=6 and len(prefix)<22:
                     prefix.extend(data[:22-len(prefix)])
                     if len(prefix)==22:
                         print('Negotiation',prefix.hex())
@@ -102,8 +102,8 @@ async def session(conn, index, accepted=None):
         if pending: await a.wait(pending,timeout=4)
         for t in (sends,reads):
             if t.done(): t.result()
-        if SERVER and index<=3 and len(prefix)!=22: raise RuntimeError("Missing negotiation")
-        if index in (1,5) and max(count)<4096: raise RuntimeError("Missing screen traffic")
+        if SERVER and index<=6 and len(prefix)!=22: raise RuntimeError("Missing negotiation")
+        if index in (1,2,3,4,8) and max(count)<4096: raise RuntimeError("Missing screen traffic")
         if min(count)==0: raise RuntimeError('Empty RFB session')
     finally:
         writer.close()
@@ -139,7 +139,7 @@ async def login(conn,index,case):
         listener=await a.start_server(attach,HOST,PORT,family=socket.AF_INET)
         async with listener:
             wire=spawn(session(conn,index,accepted))
-            await execute(sys.executable,'-u','login.py',case)
+            await execute(sys.executable,'-u','observer_role.py' if case.startswith('raw-') else 'login.py',case)
             await a.wait_for(wire,25)
         await send(b'D')
     await a.sleep(3)
@@ -165,6 +165,14 @@ async def scenario(conn):
         secret=(await ctl_in.read_exact(20)).decode()
     print('::add-mask::'+secret)
     os.environ['LAB_SECRET']=secret
+    if SERVER:
+        observer_secret=secrets.token_hex(10)
+        await send(observer_secret.encode())
+    else:
+        observer_secret=(await ctl_in.read_exact(20)).decode()
+    print('::add-mask::'+observer_secret)
+    assert observer_secret!=secret
+    os.environ['LAB_OBSERVER_SECRET']=observer_secret
     keep=spawn(keepalive())
     stamp('Windows host '+socket.gethostname()+' joined the isolated test pair')
     if SERVER:
@@ -175,12 +183,28 @@ async def scenario(conn):
         await run('viewer.ps1')
         await expect(b'S')
         os.environ['UVNC_REQUIRED_CERT_SHA256']=(await ctl_in.read_exact(64)).decode()
-    for index,case in enumerate(['valid','pin','wrong'],1):
-        await a.wait_for(login(conn,index,case),110)
-        stamp('PASS '+case)
+    fixture=None
+    try:
+        if SERVER:
+            fixture=await a.create_subprocess_exec(sys.executable,'-u','observer_role.py','fixture')
+            async with a.timeout(35):
+                while not (ROOT/'uvnc-role-ready.json').exists():
+                    if fixture.returncode is not None: raise RuntimeError('Permission fixture exited')
+                    await a.sleep(.15)
+        for index,case in enumerate(['valid','observer','raw-operator','raw-observer','pin','wrong'],1):
+            if SERVER and case.startswith('raw-'):
+                await execute(sys.executable,'-u','observer_role.py','reset')
+            await a.wait_for(login(conn,index,case),110)
+            if SERVER and case.startswith('raw-'):
+                await execute(sys.executable,'-u','observer_role.py','verify-'+case[4:])
+            stamp('PASS '+case)
+    finally:
+        if fixture is not None and fixture.returncode is None:
+            fixture.terminate()
+            await fixture.wait()
     if SERVER:
         await run('legacy.ps1')
-    for index,case in [(4,'no-fallback'),(5,'legacy')]:
+    for index,case in [(7,'no-fallback'),(8,'legacy')]:
         await a.wait_for(login(conn,index,case),100)
         stamp('PASS '+case)
     keep.cancel()

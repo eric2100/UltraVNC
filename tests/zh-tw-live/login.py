@@ -5,16 +5,16 @@ case=sys.argv[1]
 exe=Path(os.environ['VIEWER_EXE'])
 assert len(os.environ['UVNC_REQUIRED_CERT_SHA256'])==64
 if case=='pin': os.environ['UVNC_REQUIRED_CERT_SHA256']='0'*64
-secret=os.environ.pop('LAB_SECRET')
+secret=os.environ.pop('LAB_OBSERVER_SECRET' if case=='observer' else 'LAB_SECRET')
 if case=='wrong': secret='Z'+secret[1:]
-extra=['-user','operator']
+extra=['-user','observer' if case=='observer' else 'operator']
 if case=='legacy':
     del os.environ['UVNC_REQUIRED_CERT_SHA256']
     secret=os.environ['UVNC_TEST_PASSWORD']
     extra=['-prefervncauth']
 v=subprocess.Popen([exe,'-nostatus','-autoacceptnodsm','-reconnectcounter','0','-autoreconnect','0',*extra,'-password',secret,'127.0.0.1::5900'],cwd=exe.parent)
 try:
-    if case in ('valid','legacy'):
+    if case in ('valid','legacy','observer'):
         session=Session(v)
         session.desktop()
         session.check()
