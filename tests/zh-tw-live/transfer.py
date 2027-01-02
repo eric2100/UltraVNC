@@ -86,6 +86,19 @@ def prepare():
 
 
 def payload(directory=None):
+    if os.environ.get("UVNC_LAB_COMPACT_DOWNLOAD") == "1":
+        expected = {}
+        for i in range(1,65):
+            suffix = " 繁體中文 spaced.bin" if i%5==0 else "-data.bin"
+            name = f"{i:04d}{suffix}"
+            size = 8388608 if i==1 else (0 if i==63 else 65536)
+            data = random.Random(f"uvnc:{os.environ['GITHUB_RUN_ID']}:{i}").randbytes(size)
+            expected[name]=(len(data),hashlib.sha256(data).hexdigest())
+            if directory:
+                (directory/name).write_bytes(data)
+        require(len(expected)==64 and sum(v[0] for v in expected.values())==8388608+62*65536,
+                "compact download fixture invariant")
+        return expected
     # PR443 Flat distribution: two empty files, a 16 MiB file, multiple
     # 4 MiB and smaller files, Unicode names, and names containing spaces.
     # The run-specific seed lets the receiver derive its manifest without

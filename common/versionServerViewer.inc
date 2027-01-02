@@ -13,5 +13,5 @@
 #define APS_MINORNUMBER          8
 #define APS_BUILDNUMBER          4
 #define APS_MODIFICATIONNUMBER   8
-#define APS_VIEWER_VERSION_SUFFIX "-2"
+#define APS_VIEWER_VERSION_SUFFIX "-3"
 #define APS_DATEYEAR          2026

@@ -1,10 +1,10 @@
-name: Build zh-TW Argon2id GUI preview
+name: Build 1.8.4.8-3 approved-upstream zh-TW candidate
 on:
   push:
-    branches: [qa/argon2id-gui-1848-20270102]
-    paths-ignore: ['tests/zh-tw-live/**', '.github/workflows/windows-live.yml', 'docs/**']
+    branches: [qa/approved-1848-3-20270102]
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
     if: github.repository == 'eric2100/UltraVNC' && !startsWith(github.event.head_commit.message, 'test-only:')
@@ -17,14 +17,17 @@ jobs:
         with:
           persist-credentials: false
           submodules: true
+          fetch-depth: 0
       - name: Verify official GitHub source and release identity
         shell: pwsh
         run: |
-          git fetch --no-tags https://github.com/ultravnc/UltraVNC.git 099929594d3e14b1472c4d2dba1fbe9506275f1e
+          git fetch --no-tags https://github.com/ultravnc/UltraVNC.git bbae49887a183788f5cf216ca752b5f5d1128f75
           if ($LASTEXITCODE) { throw 'Upstream fetch failed' }
+          git merge-base --is-ancestor FETCH_HEAD HEAD
+          if ($LASTEXITCODE) { throw 'Approved upstream commit missing' }
           git diff --exit-code FETCH_HEAD HEAD -- common/Clipboard.cpp common/Clipboard.h
           if ($LASTEXITCODE) { throw 'Unexpected protocol changes' }
-          python tests/zh_tw_release_test.py 1.8.4.8-2
+          python tests/zh_tw_release_test.py 1.8.4.8-3
           if ($LASTEXITCODE) { throw 'Release identity failed' }
       - name: Test updater policy
         shell: powershell
@@ -72,6 +75,8 @@ jobs:
           }
           if ((Get-FileHash -LiteralPath 'verify/{app}/vncviewer.exe').Hash -ne (Get-FileHash vncviewer/x64/Release/vncviewer.exe).Hash) { throw 'Stale viewer' }
           Get-FileHash $setup
+          Set-Content -NoNewline candidate-source.txt (git rev-parse HEAD)
+          Set-Content -NoNewline candidate-sha256.txt (Get-FileHash $setup).Hash
       - name: Verify installed Server and Viewer independently
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
@@ -95,7 +100,186 @@ jobs:
           }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ArgonGuiTest-1.8.4.8-2
-          path: out/zh-tw/*Setup.exe
+          name: UltraVNC-1.8.4.8-3-x64-candidate
+          path: |
+            out/zh-tw/*Setup.exe
+            candidate-source.txt
+            candidate-sha256.txt
           if-no-files-found: error
           retention-days: 14
+
+  regression-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: python3 tests/content_paste_test.py
+  regression-windows:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    env:
+      PYTHONUTF8: '1'
+      CXX: cl
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Install native test dependencies
+        shell: pwsh
+        run: |
+          Set-Location $env:RUNNER_TEMP
+          vcpkg install zlib:x64-windows-static zstd:x64-windows-static --classic --x-install-root="$env:GITHUB_WORKSPACE/vcpkg_installed"
+          if ($LASTEXITCODE) { throw 'Test dependencies' }
+          $install="$env:GITHUB_WORKSPACE/vcpkg_installed"
+          if (!(Test-Path "$install/x64-windows-static/lib")) { $install="$env:VCPKG_INSTALLATION_ROOT/installed" }
+          "VCPKG_INSTALL=$install" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Clipboard and legacy file transfer regressions
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          python tests\content_paste_test.py || exit /b 1
+          python -c "import sys,shutil; sys.path.insert(0,'tests'); import native_regression as n; n.MSBUILD=shutil.which('msbuild'); import clipboard_retry_regression as t; t.main()" || exit /b 1
+          cl /nologo /EHsc /std:c++17 tests\clipboard_files_test.cpp shell32.lib user32.lib || exit /b 1
+          clipboard_files_test.exe || exit /b 1
+          python tests\clipboard_gate_test.py || exit /b 1
+          python tests\quick_panel_test.py || exit /b 1
+          python tests\explorer_target_test.py || exit /b 1
+          python tests\drop_window_test.py || exit /b 1
+          python tests\viewer_text_test.py || exit /b 1
+  build-x86:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          submodules: true
+      - name: Build Win32 Viewer, Server and Traditional Chinese resource DLLs
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars32.bat" || exit /b 1
+          vcpkg install --triplet=x86-windows-static --x-manifest-root="%GITHUB_WORKSPACE%" --x-install-root="%GITHUB_WORKSPACE%\out\deps-x86" || exit /b 1
+          if not exist winvnc\Release mkdir winvnc\Release
+          set "ARGS=/nologo /m:2 /v:minimal /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v143 /p:VcpkgEnabled=false /p:PreBuildEventUseInBuild=false /p:PostBuildEventUseInBuild=false /p:ZhTwDependencies=%GITHUB_WORKSPACE%\out\deps-x86\x86-windows-static"
+          msbuild vncviewer\vncviewer.vcxproj %ARGS% || exit /b 1
+          msbuild winvnc\winvnc\winvnc.vcxproj %ARGS% || exit /b 1
+          msbuild translations\vncviewer\ChineseTW\UltraVNC_language_chinese_tw.vcxproj %ARGS% || exit /b 1
+          msbuild translations\winvnc\ChineseTW\UltraVNC_Server_language_chinese_tw.vcxproj %ARGS% || exit /b 1
+      - name: Stage verified 32-bit binaries and language DLLs
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path candidate-x86/languages -Force | Out-Null
+          $items=@(
+            @('vncviewer','vncviewer.exe','vncviewer.exe'),
+            @('winvnc/winvnc','winvnc.exe','winvnc.exe'),
+            @('translations/vncviewer/ChineseTW','vnclang_zhtw.dll','languages/vnclang_zhtw.dll'),
+            @('translations/winvnc/ChineseTW','winvnclang_zhtw.dll','languages/winvnclang_zhtw.dll')
+          )
+          foreach($item in $items) {
+            $matches=@(Get-ChildItem $item[0] -Recurse -File -Filter $item[1] | Where-Object Name -eq $item[1])
+            if($matches.Count -ne 1) { throw "Expected single Win32 build: $($item[1])" }
+            $bytes=[IO.File]::ReadAllBytes($matches[0].FullName)
+            $pe=[BitConverter]::ToInt32($bytes,0x3c)
+            if([BitConverter]::ToUInt16($bytes,$pe+4) -ne 0x14c) {throw "Not x86: $($item[1])"}
+            Copy-Item $matches[0].FullName "candidate-x86/$($item[2])"
+          }
+          @('Unofficial 1.8.4.8-3 x86 candidate binary bundle; not an installer.',
+            'Viewer/Server and two 32-bit Traditional Chinese language DLLs only.',
+            'Do not overwrite an existing installation or use x64 update scripts. Secure GUI/registry integration is verified only on x64.',
+            "Source: $(git rev-parse HEAD)") | Set-Content candidate-x86/README.txt
+          Get-ChildItem candidate-x86 -Recurse -File | Get-FileHash | Format-Table -AutoSize
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: UltraVNC-1.8.4.8-3-x86-binaries-zh-TW
+          path: candidate-x86
+          if-no-files-found: error
+          retention-days: 14
+  live-windows:
+    needs: build
+    if: github.repository == 'eric2100/UltraVNC' && github.ref == 'refs/heads/qa/approved-1848-3-20270102'
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 50
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - role: server
+            peer: viewer
+            image: windows-2025
+          - role: viewer
+            peer: server
+            image: windows-2025
+    defaults:
+      run:
+        working-directory: tests/zh-tw-live
+        shell: pwsh
+    env:
+      PYTHONUTF8: '1'
+      LAB_ROLE: ${{ matrix.role }}
+      PAIR: ${{ github.run_id }}-${{ github.run_attempt }}
+      VNC_PORT: '5900'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tests/zh-tw-live
+            installer/zh-tw
+            docs/secure-mode
+      - name: Install Windows automation and encrypted test transport
+        run: |
+          python -V
+          python -m pip install --disable-pip-version-check --only-binary=:all: iroh==1.2.0 psutil==7.0.0 pywin32 pywinauto==0.6.9
+          if ($LASTEXITCODE) {throw "Dependencies"}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: UltraVNC-1.8.4.8-3-x64-candidate
+          path: tests/zh-tw-live/candidate
+      - name: Verify the exact installer built in this run
+        run: |
+          $setup=(Get-ChildItem candidate -Recurse -Filter UltraVNC-1.8.4.8-3-x64-zh-TW-Enhanced-Setup.exe).FullName
+          $shaFile=(Get-ChildItem candidate -Recurse -Filter candidate-sha256.txt).FullName
+          $sourceFile=(Get-ChildItem candidate -Recurse -Filter candidate-source.txt).FullName
+          if ((Get-Content $sourceFile -Raw).Trim() -ne (git rev-parse HEAD)) { throw 'Wrong source identity' }
+          if ((Get-FileHash $setup).Hash -ne (Get-Content $shaFile -Raw).Trim()) { throw 'Installer digest' }
+          Copy-Item $setup setup.exe
+          Get-FileHash setup.exe
+      - name: Create a one-run peer identity
+        run: python -u pair.py identity
+      - name: Publish only the ephemeral public identity and relay address
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: public-${{ matrix.role }}-${{ env.PAIR }}
+          path: tests/zh-tw-live/public.txt
+          if-no-files-found: error
+          retention-days: 1
+      - name: Wait for the other Windows runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED: public-${{ matrix.peer }}-${{ env.PAIR }}
+        run: |
+          for ($attempt=0; $attempt -lt 220; $attempt++) {
+            $items=gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID/artifacts" --jq '.artifacts[].name'
+            if ($items -contains $env:EXPECTED) { exit 0 }
+            Start-Sleep -Seconds 5
+          }
+          throw "Peer did not start"
+      - name: Pin the other runner's identity from this run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: public-${{ matrix.peer }}-${{ env.PAIR }}
+          path: tests/zh-tw-live/peer
+      - name: Test pinned and observer permissions, legacy clipboard paste and multi-file download
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          if ($env:LAB_ROLE -eq 'viewer') { Start-Sleep -Seconds 12 }
+          python -u pair.py test
+      - name: Stop the temporary WinVNC lab service
+        if: always() && matrix.role == 'server'
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: ./upgrade.ps1 -Phase Cleanup

@@ -380,7 +380,7 @@ private:
 	CTitleBar TitleBar; //Added by: Lars Werner (http://lars.werner.no)
 
 	//SINGLE WINDOW
-	void ReadNewFBSize(rfbFramebufferUpdateRectHeader *pfburh);
+	void ResizeFramebuffer(const rfbRectangle& rect);
 	void SendMonitorSizes();
 
 	// Caching
@@ -452,8 +452,13 @@ private:
 	bool StartContentPaste();
 	bool HandlePasteRequest(CARD32 flags);
 	void CancelContentPaste();
+	bool IsContentPasteCurrent() const;
+	void SendPasteKeystroke();
+	void OnContentPasteTimeout();
 	void SendPastePacket(ExtendedClipboardDataMessage& packet);
 	static constexpr UINT_PTR ContentPasteTimer = 1018;
+	static constexpr DWORD ContentPasteTimeoutMs = 3000;
+	DWORD m_initialClipboardSequence = 0;
 	// Protected by m_clipMutex. Never queue clipboard bytes across focus changes.
 	DWORD m_pasteSequence = 0;
 	DWORD m_pasteStarted = 0;

@@ -85,12 +85,12 @@ if (Find-ForkUpdate $tenth $stable.tag_name) { throw 'Dev downgrade offered' }
 Write-Host 'PASS new fork tag, numeric revision, stable ordering, old-tag rejection, asset verification'
 
 # Verify migration to the upstream source version and prevent downgrade.
-$newSourceTag = 'v1.8.4.8-2'
-$newSourceName = 'UltraVNC-1.8.4.8-2-x64-zh-TW-Enhanced-Setup.exe'
+$newSourceTag = 'v1.8.4.8-3'
+$newSourceName = 'UltraVNC-1.8.4.8-3-x64-zh-TW-Enhanced-Setup.exe'
 $newSourceRelease = New-TestRelease $newSourceTag $newSourceName
 if ((Find-ForkUpdate @($tenth,$newSourceRelease) $second Beta).Tag -cne $newSourceTag) { throw 'Source-version upgrade not selected' }
 if (Find-ForkUpdate @($tenth,$stable,$newSourceRelease) $newSourceTag) { throw 'Downgrade or same-version update offered' }
-Write-Host 'PASS 1.8.4.6-dev-7 to 1.8.4.8-2 migration and downgrade rejection'
+Write-Host 'PASS 1.8.4.6-dev-7 to 1.8.4.8-3 migration and downgrade rejection'
 
 $now = [datetime]::UtcNow.Ticks
 if (!(Test-UpdateDue $true $null $null $now)) { throw 'First check' }

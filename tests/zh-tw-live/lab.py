@@ -144,6 +144,71 @@ async def login(conn,index,case):
         await send(b'D')
     await a.sleep(3)
 
+async def paste_session(conn):
+    """New desktop session, no file manager or clipboard shared between VMs."""
+    if SERVER:
+        verify=spawn(execute(sys.executable, '-u', 'paste.py', 'server'))
+        await wait_flag(verify,'paste-ready.flag')
+        wire=spawn(session(conn,9))
+        await send(b'P')
+        await wait_flag(verify,'paste-files.flag')
+        stamp('Verified Unicode on the server')
+        await send(b'F')
+        await verify
+        if not Path('paste-received.flag').exists(): raise RuntimeError('Server did not verify bitmap')
+        await send(b'Y')
+        await expect(b'Z')
+        await a.wait_for(wire,25)
+    else:
+        await expect(b'P')
+        accepted=a.get_running_loop().create_future()
+        def attach(r,w):
+            if accepted.done():
+                w.close()
+                return
+            accepted.set_result((r,w))
+            listener.close()
+        listener=await a.start_server(attach,HOST,PORT,family=socket.AF_INET)
+        async with listener:
+            wire=spawn(session(conn,9,accepted))
+            proc=spawn(execute(sys.executable, '-u','paste.py', 'viewer'))
+            await expect(b'F')
+            Path('paste-files.flag').touch()
+            await expect(b'Y')
+            Path('paste-confirmed.flag').touch()
+            await proc
+            await a.wait_for(wire,25)
+        await send(b'Z')
+    stamp('PASS direct Ctrl+V from Viewer to foreground remote test window, Unicode and DIBV5')
+
+async def download_session(conn):
+    """Round-trip a compact multi-file fixture using the actual transfer window."""
+    if SERVER:
+        for name in ('up','probe'):
+            (Path(r'C:\UV47Data') / name).mkdir()
+        verify=spawn(transfer('server'))
+        wire=spawn(session(conn,10))
+        await send(b'T')
+        await verify
+        await a.wait_for(wire,25)
+        await expect(b'U')
+    else:
+        await expect(b'T')
+        accepted=a.get_running_loop().create_future()
+        def attach(r,w):
+            if accepted.done():
+                w.close()
+                return
+            accepted.set_result((r,w))
+            listener.close()
+        listener=await a.start_server(attach,HOST,PORT,family=socket.AF_INET)
+        async with listener:
+            wire=spawn(session(conn,10,accepted))
+            await transfer('viewer')
+            await a.wait_for(wire,25)
+        await send(b'U')
+    stamp('PASS real Viewer upload/download round trip with unchanged TCP session')
+
 async def scenario(conn):
     global ctl_out,ctl_in,lock
     lock=a.Lock()
@@ -207,6 +272,10 @@ async def scenario(conn):
     for index,case in [(7,'no-fallback'),(8,'legacy')]:
         await a.wait_for(login(conn,index,case),100)
         stamp('PASS '+case)
+    os.environ.pop('UVNC_REQUIRED_CERT_SHA256',None)
+    await a.wait_for(paste_session(conn),390)
+    os.environ['UVNC_LAB_COMPACT_DOWNLOAD']='1'
+    await a.wait_for(download_session(conn),640)
     keep.cancel()
     await a.sleep(2)
 

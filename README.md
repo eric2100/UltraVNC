@@ -1,8 +1,10 @@
-# UltraVNC 1.8.4.8-2 非官方・流浪翰自製加強版
+# UltraVNC 1.8.4.8-3 非官方・流浪翰自製加強版
+
+本候選版納入官方已合併的 #455 下載穩定性、#457 非 UltraVNC 伺服器畫面尺寸、#456 Unicode／DIBV5 貼上、延遲要求回退及剪貼簿序號修正，保留先前自製版與安全設定功能。尚未正式發布。
 
 連線後，在本機複製文字或截圖，切回檢視器按 Ctrl+V。兩端須允許延伸剪貼簿，文字須啟用 Unicode 同步。圖片請貼到小畫家等支援圖片的程式。檔案仍沿用原本的直接傳送選項。
 
-這是 [UltraVNC](https://github.com/ultravnc/UltraVNC) 的臺灣繁體中文社群 fork，由流浪翰維護。本版合併官方原始碼 commit [0999295](https://github.com/ultravnc/UltraVNC/tree/099929594d3e14b1472c4d2dba1fbe9506275f1e)（上游開發原始碼標示 1.8.4.8，尚非官方公開發行版），保留既有加強版修正，內含 noVNC c957d1b4。依上游原始碼版本 1.8.4.8 命名，自製修訂號 -2；仍為非官方開發預覽版。
+這是 [UltraVNC](https://github.com/ultravnc/UltraVNC) 的臺灣繁體中文社群 fork，由流浪翰維護。本版合併官方原始碼 commit [bbae4988](https://github.com/ultravnc/UltraVNC/tree/bbae49887a183788f5cf216ca752b5f5d1128f75)（上游開發原始碼標示 1.8.4.8，尚非官方公開發行版），保留既有加強版修正，內含 noVNC c957d1b4。依上游原始碼版本 1.8.4.8 命名，自製修訂號 -3；仍為非官方開發預覽版。
 
 ## 內容
 
@@ -30,7 +32,7 @@ Set-Location UltraVNC
 
 將 `innounp.exe` 加入 PATH，或使用 `-InnoUnpacker` 指定完整路徑。Inno Setup 若安裝在其他目錄，以 `-InnoCompiler` 指定 `ISCC.exe`。也可用 `-Dependencies` 指向既有的 vcpkg `x64-windows-static` 目錄。安裝程式預設輸出至 `out/zh-tw/`。建置使用固定的上游 noVNC 子模組。 [安裝與建置原始碼](installer/zh-tw/)
 
-發布加強版時，基礎版本必須與實際採用的官方上游原始碼版本相同，自製版次使用連字號遞增，不自行提升官方版本；若基底尚未正式發行，清楚標為非官方開發預覽版。請讓版本尾碼、安裝程式檔名與更新器的標籤一致。例如標籤為 `v1.8.4.8-2` 時，請上傳單一安裝檔 `UltraVNC-1.8.4.8-2-x64-zh-TW-Enhanced-Setup.exe`。更新器會核對版本、下載網址、檔案大小與 SHA-256。
+發布加強版時，基礎版本必須與實際採用的官方上游原始碼版本相同，自製版次使用連字號遞增，不自行提升官方版本；若基底尚未正式發行，清楚標為非官方開發預覽版。請讓版本尾碼、安裝程式檔名與更新器的標籤一致。例如標籤為 `v1.8.4.8-3` 時，請上傳單一安裝檔 `UltraVNC-1.8.4.8-3-x64-zh-TW-Enhanced-Setup.exe`。更新器會核對版本、下載網址、檔案大小與 SHA-256。
 
 從舊版點號命名（包括誤標的 1.8.4.7-dev.1、1.8.4.7-dev.2）升級時，舊版檢查器不認得新的連字號版號。請先到 [GitHub Releases](https://github.com/eric2100/UltraVNC/releases) 手動下載新版安裝程式，安裝完成後即可使用新版檢查器。
 

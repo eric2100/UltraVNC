@@ -1,4 +1,6 @@
-﻿UltraVNC 1.8.4.8-2 - Unofficial Traditional Chinese edition
+﻿UltraVNC 1.8.4.8-3 - Unofficial Traditional Chinese edition
+
+Includes approved upstream #455 download stability, #457 ExtendedDesktopSize resize and #456 paste compatibility, lazy request fallback and remote clipboard sequence handling. Existing enhanced features are retained. Unofficial development preview, not a published release.
 
 Merged upstream development commit 0999295 (source version 1.8.4.8, not a published upstream release), including recording, remote printing, file transfer and noVNC changes, while retaining the enhanced edition fixes.
 

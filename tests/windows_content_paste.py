@@ -16,7 +16,8 @@ struct ClientConnection {
     int m_clipMutex=0, ContentPasteTimer=1018, reconnectcounter=0;
     struct Options{bool m_ViewOnly=false, m_DisableClipboard=false;} opts, *m_opts=&opts;
     struct FT{DWORD ignoreSequence=0;bool m_fFileTransferRunning=false,m_fFileUploadRunning=false,m_fFileDownloadRunning=false;} ft,*m_pFileTransfer=&ft;
-    DWORD m_pasteSequence=0,m_pasteStarted=0,m_remoteSequence=0,m_sentSequence=0;
+    static constexpr DWORD ContentPasteTimeoutMs=3000;
+    DWORD m_initialClipboardSequence=0,m_pasteSequence=0,m_pasteStarted=0,m_remoteSequence=0,m_sentSequence=0;
     CARD32 m_pasteFormats=0;
     bool m_running=true;
     Clipboard m_clipboard{ClipboardSettings::defaultViewerCaps};
@@ -33,6 +34,9 @@ struct ClientConnection {
     void CancelContentPaste();
     bool StartContentPaste();
     bool HandlePasteRequest(CARD32);
+    bool IsContentPasteCurrent() const;
+    void SendPasteKeystroke();
+    void OnContentPasteTimeout();
 };
 """
 test = r"""

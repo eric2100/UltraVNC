@@ -5777,7 +5777,8 @@ ClientConnection::SendPointerEvent(int x, int y, int buttonMask)
 
 // Ctrl+V is an explicit paste, not permission to upload every screenshot.
 // Use the peer's normal Notify -> Request -> Provide exchange even when
-// its unsolicited DIB limit is zero. Never send V ahead of the payload.
+// its unsolicited DIB limit is zero. Eager peers receive data before V;
+// lazy peers receive V after the bounded wait and request data on demand.
 void ClientConnection::SendPastePacket(ExtendedClipboardDataMessage& packet)
 {
 	rfbClientCutTextMsg header = {};
@@ -5803,7 +5804,7 @@ bool ClientConnection::StartContentPaste()
 	const CARD32 caps = settings.m_remoteCaps;
 	if (!m_running || m_opts->m_ViewOnly || m_opts->m_DisableClipboard ||
 		!settings.m_bSupportsEx || !(caps & clipNotify) || !(caps & clipProvide) ||
-		!seq || seq == m_remoteSequence || seq == m_sentSequence ||
+		!seq || seq == m_initialClipboardSequence || seq == m_remoteSequence || seq == m_sentSequence ||
 		GetClipboardOwner() == m_hwndcn || IsClipboardFormatAvailable(CF_HDROP) ||
 		(m_pFileTransfer && seq == m_pFileTransfer->ignoreSequence))
 		return false;
@@ -5817,10 +5818,8 @@ bool ClientConnection::StartContentPaste()
 		return false;
 	if ((m_pFileTransfer && (m_pFileTransfer->m_fFileTransferRunning ||
 		m_pFileTransfer->m_fFileUploadRunning || m_pFileTransfer->m_fFileDownloadRunning)) ||
-		!SetTimer(m_hwndcn, ContentPasteTimer, 3000, NULL)) {
-		MessageBeep(MB_ICONWARNING);
-		return true;
-	}
+		!SetTimer(m_hwndcn, ContentPasteTimer, ContentPasteTimeoutMs, NULL))
+		return false;
 	m_pasteSequence = seq;
 	m_pasteStarted = GetTickCount();
 	m_pasteFormats = formats;
@@ -5836,6 +5835,50 @@ bool ClientConnection::StartContentPaste()
 	return true;
 }
 
+bool ClientConnection::IsContentPasteCurrent() const
+{
+	const HWND focus = GetFocus();
+	return m_running && !m_opts->m_ViewOnly && !m_opts->m_DisableClipboard &&
+		(focus == m_hwndMain || focus == m_hwndcn) &&
+		GetClipboardSequenceNumber() == m_pasteSequence &&
+		!(GetKeyState(VK_MENU) & 0x8000) && !(GetKeyState(VK_SHIFT) & 0x8000) &&
+		!(GetKeyState(VK_LWIN) & 0x8000) && !(GetKeyState(VK_RWIN) & 0x8000) &&
+		(!m_pFileTransfer || (!m_pFileTransfer->m_fFileTransferRunning &&
+		 !m_pFileTransfer->m_fFileUploadRunning && !m_pFileTransfer->m_fFileDownloadRunning));
+}
+
+void ClientConnection::SendPasteKeystroke()
+{
+	// Ctrl may already have been released during the network round trip.
+	const bool addCtrl = !(GetKeyState(VK_CONTROL) & 0x8000);
+	if (addCtrl) SendKeyEvent(XK_Control_L, true);
+	SendKeyEvent('v', true);
+	SendKeyEvent('v', false);
+	if (addCtrl) SendKeyEvent(XK_Control_L, false);
+	FlushWriteQueue(true, 5);
+}
+
+void ClientConnection::OnContentPasteTimeout()
+{
+	omni_mutex_lock lock(m_clipMutex);
+	// A queued WM_TIMER from an earlier offer must not expire a new paste.
+	if (m_pasteFormats && GetTickCount() - m_pasteStarted < ContentPasteTimeoutMs)
+		return;
+	KillTimer(m_hwndcn, ContentPasteTimer);
+	if (!m_pasteFormats)
+		return;
+	m_pasteFormats = 0;
+	// Do not permanently classify a slow peer as lazy: every new paste
+	// can still use ordered delivery when its request arrives first.
+	if (IsContentPasteCurrent()) {
+		try {
+			SendPasteKeystroke();
+		} catch (...) {
+			PostMessage(m_hwndMain, WM_CLOSE, reconnectcounter, 1);
+		}
+	}
+}
+
 bool ClientConnection::HandlePasteRequest(CARD32 flags)
 {
 	if (!(flags & clipRequest))
@@ -5846,42 +5889,24 @@ bool ClientConnection::HandlePasteRequest(CARD32 flags)
 		return false;
 	m_pasteFormats = 0;
 	KillTimer(m_hwndcn, ContentPasteTimer);
-	auto current = [this]() {
-		const HWND focus = GetFocus();
-		return m_running && !m_opts->m_ViewOnly && !m_opts->m_DisableClipboard &&
-			(focus == m_hwndMain || focus == m_hwndcn) &&
-			GetTickCount() - m_pasteStarted < 3000 &&
-			GetClipboardSequenceNumber() == m_pasteSequence &&
-			!(GetKeyState(VK_MENU) & 0x8000) && !(GetKeyState(VK_SHIFT) & 0x8000) &&
-			!(GetKeyState(VK_LWIN) & 0x8000) && !(GetKeyState(VK_RWIN) & 0x8000) &&
-			(!m_pFileTransfer || (!m_pFileTransfer->m_fFileTransferRunning &&
-			 !m_pFileTransfer->m_fFileUploadRunning && !m_pFileTransfer->m_fFileDownloadRunning));
-	};
-	if (!current())
+	if (!IsContentPasteCurrent())
 		return true;
 	try {
 		ClipboardData data;
 		Clipboard outgoing(m_clipboard.settings.m_myCaps);
 		outgoing.settings = m_clipboard.settings;
-		if (!data.Load(NULL, true) || !current() ||
+		if (!data.Load(NULL, true) || !IsContentPasteCurrent() ||
 			!outgoing.UpdateExtended(data, clipRequest | formats) ||
 			!outgoing.m_bNeedToProvide ||
 			(outgoing.extendedClipboardDataMessage.GetFlags() & formats) != formats) {
 			MessageBeep(MB_ICONWARNING);
 			return true;
 		}
-		if (!current()) return true;
+		if (!IsContentPasteCurrent()) return true;
 		SendPastePacket(outgoing.extendedClipboardDataMessage);
-		if (GetClipboardSequenceNumber() != m_pasteSequence ||
-			(GetFocus() != m_hwndMain && GetFocus() != m_hwndcn)) return true;
+		if (!IsContentPasteCurrent()) return true;
 		m_sentSequence = m_pasteSequence;
-		// Ctrl may already have been released during the network round trip.
-		const bool addCtrl = !(GetKeyState(VK_CONTROL) & 0x8000);
-		if (addCtrl) SendKeyEvent(XK_Control_L, true);
-		SendKeyEvent('v', true);
-		SendKeyEvent('v', false);
-		if (addCtrl) SendKeyEvent(XK_Control_L, false);
-		FlushWriteQueue(true, 5);
+		SendPasteKeystroke();
 	} catch (const std::bad_alloc&) {
 		MessageBeep(MB_ICONWARNING);
 	} catch (...) {
@@ -6423,8 +6448,12 @@ void* ClientConnection::run_undetached(void* arg) {
 
 	{
 		omni_mutex_lock lock(m_clipMutex);
-		m_remoteSequence = GetClipboardSequenceNumber();
+		// Preserve the initial-clipboard guard (e.g. a copied login password)
+		// separately from sequences actually restored from the remote peer.
+		m_initialClipboardSequence = GetClipboardSequenceNumber();
+		m_remoteSequence = 0;
 		m_sentSequence = 0;
+		m_pasteFormats = 0;
 	}
 	m_running = true;
 	UpdateWindow(m_hwndcn);
@@ -7008,7 +7037,8 @@ inline void ClientConnection::ReadScreenUpdate()
 		if (surh.encoding == rfbEncodingNewFBSize)
 		{
 			m_pendingFormatChange = true;
-			ReadNewFBSize(&surh);
+			ResizeFramebuffer(surh.r);
+			SendFullFramebufferUpdateRequest(false);
 			continue;
 		}
 
@@ -7037,42 +7067,43 @@ inline void ClientConnection::ReadScreenUpdate()
 		if (surh.encoding == rfbEncodingExtDesktopSize)
 		{
 			ExtDesktop = true;
-			rfbExtDesktopSizeMsg edsHdr;
+			rfbExtDesktopSizeMsg edsHdr{};
 			ReadExact((char*)&edsHdr, sz_rfbExtDesktopSizeMsg);
-			rfbExtDesktopScreen eds;
+			rfbExtDesktopScreen eds{};
 			for (int i = 0; i < edsHdr.numberOfScreens; i++) {
 				ReadExact((char*)&eds, sz_rfbExtDesktopScreen);
 			}
-			if (edsHdr.numberOfScreens == 1 && m_opts->m_GNOME) {
-				int height = Swap16IfLE(eds.height);
-				offsetXExtSDisplay = Swap16IfLE(eds.x) / m_nServerScale;
-				offsetYExtSDisplay = Swap16IfLE(eds.y) / m_nServerScale;
-				widthExtSDisplay = Swap16IfLE(eds.width) / m_nServerScale;
-				heightExtSDisplay = Swap16IfLE(eds.height) / m_nServerScale;
-				if (m_si.framebufferWidth != widthExtSDisplay && m_si.framebufferHeight != heightExtSDisplay)
-				{
-					{
-						omni_mutex_lock l(m_bitmapdcMutex);
-						ClearCache();
-						m_si.framebufferWidth = widthExtSDisplay;
-						m_si.framebufferHeight = heightExtSDisplay;
-						checkParemeters();
-						Createdib();
+			const bool resizeRejected = surh.r.x == rfbExtDesktopSize_ClientRequestedChange &&
+				surh.r.y != rfbExtDesktopSize_Success;
+			const bool useGnomeViewport = m_opts->m_GNOME && edsHdr.numberOfScreens == 1;
+			// UltraVNC announces resize support with the capture size, not necessarily the streamed size.
+			const bool reportsFramebufferSize = !new_ultra_server || useGnomeViewport;
+			bool resized = false;
+			if (!resizeRejected && reportsFramebufferSize) {
+				if (m_nServerScale <= 0)
+					throw ErrorException(ViewerText(IDS_TW_ERR_RESIZE).c_str());
+
+				resized = m_si.framebufferWidth != surh.r.w / m_nServerScale ||
+					m_si.framebufferHeight != surh.r.h / m_nServerScale;
+				if (resized) {
+					if (useGnomeViewport) {
+						offsetXExtSDisplay = Swap16IfLE(eds.x) / m_nServerScale;
+						offsetYExtSDisplay = Swap16IfLE(eds.y) / m_nServerScale;
+						widthExtSDisplay = Swap16IfLE(eds.width) / m_nServerScale;
+						heightExtSDisplay = Swap16IfLE(eds.height) / m_nServerScale;
+						extSDisplay = true;
 					}
-				m_pendingScaleChange = true;
-				m_pendingFormatChange = true;
-
-				extSDisplay = true;
-				SizeWindow();
-				InvalidateRect(m_hwndcn, NULL, TRUE);
-				RealiseFullScreenMode();
-				ScrollScreen(offsetXExtSDisplay, offsetYExtSDisplay, true);
-
-				SendAppropriateFramebufferUpdateRequest(false);
+					ResizeFramebuffer(surh.r);
+					if (useGnomeViewport)
+						ScrollScreen(offsetXExtSDisplay, offsetYExtSDisplay, true);
 				}
 			}
-			if (!m_opts->m_GNOME)
+			if (!m_opts->m_GNOME && (!resized || m_opts->m_ChangeServerRes))
 				SendMonitorSizes();
+			if (resized) {
+				SendAppropriateFramebufferUpdateRequest(false);
+				bSentUpdateRequest = true;
+			}
 			continue;
 		}
 
@@ -7683,10 +7714,9 @@ void ClientConnection::ReadServerCutText()
 							ClipboardData newClipboard;
 							m_clipboardRetryData.clear();
 							m_clipboardLocalRetry = false;
-							m_pasteFormats = 0;
 							DWORD sequence = GetClipboardSequenceNumber();
-							m_remoteSequence = sequence;
-							if (newClipboard.Restore(m_hwndcn, extendedClipboardDataMessage)) {
+							if (newClipboard.Restore(m_hwndcn, extendedClipboardDataMessage, NULL, &m_remoteSequence)) {
+								m_pasteFormats = 0;
 								vnclog.Print(6, _T("Successfuly restored new clipboard data\n"));
 								m_clipboard.AcceptRemoteData(newClipboard);
 							} else {
@@ -7712,8 +7742,6 @@ void ClientConnection::ReadServerCutText()
 						omni_mutex_lock l(m_clipMutex);
 						m_clipboardRetryData.clear();
 						m_clipboardLocalRetry = false;
-						m_remoteSequence = GetClipboardSequenceNumber();
-						m_pasteFormats = 0;
 						m_clipboard.m_notifiedRemoteFormats = formats;
 						m_clipboard.m_requestedRemoteFormats = 0;
 					}
@@ -8565,23 +8593,19 @@ void ClientConnection::CheckFileChunkBufferSize(UINT bufsize)
 	vnclog.Print(4, _T("m_filechunkbufsize expanded to %d\n"), m_filechunkbufsize);
 }
 
-// Processing NewFBSize pseudo-rectangle. Create new framebuffer of
-// the size specified in pfburh->r.w and pfburh->r.h, and change the
-// window size correspondingly.
-//
-void ClientConnection::ReadNewFBSize(rfbFramebufferUpdateRectHeader *pfburh)
+void ClientConnection::ResizeFramebuffer(const rfbRectangle& rect)
 {
 	{omni_mutex_lock l(m_bitmapdcMutex);
 	ClearCache();
 	m_fScalingDone = false;
 
-	if (m_nServerScale <= 0 || !ViewerBounds::framebuffer(pfburh->r.w / m_nServerScale,
-		pfburh->r.h / m_nServerScale, m_myFormat.bitsPerPixel / 8)) { // a screensize > 20 000 is not possible with current OS
+	if (m_nServerScale <= 0 || !ViewerBounds::framebuffer(rect.w / m_nServerScale,
+		rect.h / m_nServerScale, m_myFormat.bitsPerPixel / 8)) { // a screensize > 20 000 is not possible with current OS
 		throw ErrorException(ViewerText(IDS_TW_ERR_RESIZE).c_str());
 	}
 
-	m_si.framebufferWidth = pfburh->r.w / m_nServerScale;
-	m_si.framebufferHeight = pfburh->r.h / m_nServerScale;
+	m_si.framebufferWidth = rect.w / m_nServerScale;
+	m_si.framebufferHeight = rect.h / m_nServerScale;
 
 	Createdib();
 	m_pendingScaleChange = true;
@@ -8591,7 +8615,6 @@ void ClientConnection::ReadNewFBSize(rfbFramebufferUpdateRectHeader *pfburh)
 	SizeWindow(true, m_opts->m_SaveSize && m_opts->m_Directx);
 	InvalidateRect(m_hwndcn, NULL, TRUE);
 	RealiseFullScreenMode();
-	SendFullFramebufferUpdateRequest(false);
 }
 
 void ClientConnection::SendMonitorSizes()
@@ -10665,12 +10688,7 @@ LRESULT CALLBACK ClientConnection::WndProchwnd(HWND hwnd, UINT iMsg, WPARAM wPar
 
 			case WM_TIMER:
 				if (wParam == ContentPasteTimer) {
-					omni_mutex_lock lock(_this->m_clipMutex);
-					if (!_this->m_pasteFormats || GetTickCount() - _this->m_pasteStarted >= 3000) {
-						KillTimer(hwnd, ContentPasteTimer);
-						if (_this->m_pasteFormats) MessageBeep(MB_ICONWARNING);
-						_this->m_pasteFormats = 0;
-					}
+					_this->OnContentPasteTimeout();
 					return 0;
 				}
 				if (wParam == ClipboardRetryTimer) {
