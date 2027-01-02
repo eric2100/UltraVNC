@@ -1,8 +1,8 @@
 name: UltraVNC x64 two Windows hosts
-run-name: WinVNC secure GUI candidate full-length and observer permissions
+run-name: 1.8.4.8-3 exact verified installer: secure, clipboard and downloads
 on:
   push:
-    branches: [qa/argon2id-gui-1848-20270102]
+    branches: [qa/approved-1848-3-20270102]
     paths:
       - '.github/workflows/windows-live.yml'
       - 'tests/zh-tw-live/**'
@@ -11,9 +11,9 @@ permissions:
   actions: read
 jobs:
   windows:
-    if: github.repository == 'eric2100/UltraVNC' && github.ref == 'refs/heads/qa/argon2id-gui-1848-20270102'
+    if: github.repository == 'eric2100/UltraVNC' && github.ref == 'refs/heads/qa/approved-1848-3-20270102'
     runs-on: ${{ matrix.image }}
-    timeout-minutes: 30
+    timeout-minutes: 50
     strategy:
       fail-fast: true
       matrix:
@@ -50,10 +50,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          curl.exe -fsSL --retry 3 -H "Authorization: Bearer $env:GH_TOKEN" https://api.github.com/repos/eric2100/UltraVNC/actions/artifacts/18417700564/zip -o setup.zip
-          if ((Get-FileHash setup.zip).Hash -ne '767f581655fc751c841e82808fb34ce857bd184803c3e394b8db932449328f99') {throw 'Artifact digest'}
+          curl.exe -fsSL --retry 3 -H "Authorization: Bearer $env:GH_TOKEN" https://api.github.com/repos/eric2100/UltraVNC/actions/artifacts/18441964369/zip -o setup.zip
+          if ((Get-FileHash setup.zip).Hash -ne '964140f8db498b8afb49fd779ee2b3c309b9b93567b5e7d654441ce730526214') {throw 'Artifact digest'}
           Expand-Archive setup.zip candidate
-          Copy-Item (Get-ChildItem candidate -Recurse -Filter UltraVNC-1.8.4.8-2-x64-zh-TW-Enhanced-Setup.exe).FullName setup.exe
+          Copy-Item (Get-ChildItem candidate -Recurse -Filter UltraVNC-1.8.4.8-3-x64-zh-TW-Enhanced-Setup.exe).FullName setup.exe
+          if ((Get-FileHash setup.exe).Hash -ne 'C4590D4DD4F56ED53A6EFF2AB51F36D90D21F251B8B8122E3DD9009187BA6E98') {throw 'Setup digest'}
           Get-FileHash setup.exe
       - name: Create a one-run peer identity
         run: python -u pair.py identity
@@ -80,7 +81,7 @@ jobs:
         with:
           name: public-${{ matrix.peer }}-${{ env.PAIR }}
           path: tests/zh-tw-live/peer
-      - name: Test pinned, observer-restricted, rejected and traditional sessions
+      - name: Test secure observer permissions, traditional clipboard and multi-file download
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
