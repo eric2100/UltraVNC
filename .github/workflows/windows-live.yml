@@ -1,5 +1,5 @@
 name: UltraVNC x64 two Windows hosts
-run-name: 1.8.4.8-3 exact verified installer: secure, clipboard and downloads
+run-name: '1.8.4.8-3 exact verified installer - secure, clipboard and downloads'
 on:
   push:
     branches: [qa/approved-1848-3-20270102]
