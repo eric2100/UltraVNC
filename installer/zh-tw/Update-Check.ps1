@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 $env:PSModulePath = [IO.Path]::Combine($PSHOME, 'Modules')
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$installedTag = 'v1.8.4.8-3'
+$installedTag = 'v1.8.4.8-dev-3'
 $repoUrl = 'https://github.com/eric2100/UltraVNC'
 $releaseApi = 'https://api.github.com/repos/eric2100/UltraVNC/releases?per_page=100'
 $settingsKey = 'HKCU:\Software\UltraVNC\TraditionalChineseUpdate'
@@ -62,6 +62,8 @@ function Find-ForkUpdate {
         if (-not $version) { continue }
         $preview = (-not $version.Stable) -or ($release.PSObject.Properties['prerelease'] -and $release.prerelease)
         if ($preview -and $Channel -ne 'Beta') { continue }
+        # Earlier 1.8.4.8 previews omitted -dev. Never offer them as stable upgrades.
+        if ($preview -and $release.tag_name -cmatch '\Av1\.8\.4\.8-[123]\z') { $version.Stable = $false }
         if ($version.Base -lt $installed.Base -or
             ($version.Base -eq $installed.Base -and ($version.Stable -lt $installed.Stable -or
                 ($version.Stable -eq $installed.Stable -and $version.Revision -le $installed.Revision)))) { continue }

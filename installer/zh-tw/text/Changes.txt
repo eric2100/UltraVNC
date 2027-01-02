@@ -1,4 +1,6 @@
-﻿UltraVNC 1.8.4.8-3 - Unofficial Traditional Chinese edition
+﻿UltraVNC 1.8.4.8-dev-3 - Unofficial Traditional Chinese edition
+
+Redesign the Viewer connection dialog, fix overlapping title and mode controls, and add per-user favorites for direct/repeater endpoints (no passwords).
 
 Includes approved upstream #455 download stability, #457 ExtendedDesktopSize resize and #456 paste compatibility, lazy request fallback and remote clipboard sequence handling. Existing enhanced features are retained. Unofficial development preview, not a published release.
 

@@ -22,6 +22,8 @@
 #include "display.h"
 #include "AboutBox.h"
 #include "UltraVNCHelperFunctions.h"
+#include <string>
+#include "ViewerText.h"
 using namespace helper;
 extern HINSTANCE m_hInstResDLL;
 
@@ -39,6 +41,127 @@ extern wchar_t sz_F8[128];
 extern wchar_t sz_F9[64];
 extern wchar_t sz_F10[64];
 extern wchar_t sz_F11[64];
+
+
+namespace {
+constexpr wchar_t kFavoriteKey[] = L"Software\\UltraVNC\\Viewer\\Favorites";
+constexpr int kEndpointMax = 255;
+constexpr int kFavoriteMax = kEndpointMax * 2 + 3;
+
+bool ReadFavoriteEndpoint(HWND dialog, int id, std::wstring& result)
+{
+    HWND control = GetDlgItem(dialog, id);
+    const int length = GetWindowTextLengthW(control);
+    if (length < 1 || length > kEndpointMax) return false;
+    wchar_t buffer[kEndpointMax + 1]{};
+    if (GetWindowTextW(control, buffer, _countof(buffer)) != length) return false;
+    result = buffer;
+    // Only endpoints, not user information, credentials or separators.
+    return result.find_first_of(L"|@ \t\r\n") == std::wstring::npos;
+}
+
+std::wstring SelectedFavorite(HWND dialog)
+{
+    HWND combo = GetDlgItem(dialog, IDC_FAVORITES);
+    const LRESULT index = SendMessageW(combo, CB_GETCURSEL, 0, 0);
+    if (index == CB_ERR) return {};
+    const LRESULT length = SendMessageW(combo, CB_GETLBTEXTLEN, index, 0);
+    if (length < 1 || length > kFavoriteMax) return {};
+    wchar_t buffer[kFavoriteMax + 1]{};
+    if (SendMessageW(combo, CB_GETLBTEXT, index, reinterpret_cast<LPARAM>(buffer)) == CB_ERR) return {};
+    return buffer;
+}
+
+void FavoriteMessage(HWND dialog, bool invalid)
+{
+    MessageBoxW(dialog, ViewerText(invalid ? IDS_FAVORITES_INVALID : IDS_FAVORITES_ERROR).c_str(),
+                ViewerText(IDS_FAVORITES_TITLE).c_str(), MB_OK | MB_ICONWARNING);
+}
+
+void RefreshFavorites(HWND dialog, const std::wstring& selection = {})
+{
+    HWND combo = GetDlgItem(dialog, IDC_FAVORITES);
+    if (!combo) return; // Other language resource DLLs may not yet have these controls.
+    SendMessageW(combo, CB_RESETCONTENT, 0, 0);
+    HKEY key{};
+    const LSTATUS opened = RegOpenKeyExW(HKEY_CURRENT_USER, kFavoriteKey, 0, KEY_QUERY_VALUE, &key);
+    if (opened == ERROR_SUCCESS) {
+        for (DWORD i = 0;; ++i) {
+            wchar_t name[kFavoriteMax + 1]{};
+            DWORD count = _countof(name), type = 0;
+            const LSTATUS status = RegEnumValueW(key, i, name, &count, nullptr, &type, nullptr, nullptr);
+            if (status == ERROR_NO_MORE_ITEMS) break;
+            if (status == ERROR_MORE_DATA) continue;
+            if (status != ERROR_SUCCESS) { FavoriteMessage(dialog, false); break; }
+            if (type == REG_SZ && count && count <= kFavoriteMax)
+                SendMessageW(combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(name));
+        }
+        RegCloseKey(key);
+    } else if (opened != ERROR_FILE_NOT_FOUND && opened != ERROR_PATH_NOT_FOUND) {
+        FavoriteMessage(dialog, false);
+    }
+    if (!selection.empty()) {
+        const LRESULT index = SendMessageW(combo, CB_FINDSTRINGEXACT, -1, reinterpret_cast<LPARAM>(selection.c_str()));
+        if (index != CB_ERR) SendMessageW(combo, CB_SETCURSEL, index, 0);
+    }
+    EnableWindow(GetDlgItem(dialog, IDC_FAVORITE_REMOVE), !SelectedFavorite(dialog).empty());
+}
+
+void AddFavorite(HWND dialog)
+{
+    std::wstring host, proxy;
+    const bool repeater = IsDlgButtonChecked(dialog, IDC_RADIOREPEATER) == BST_CHECKED;
+    if (!ReadFavoriteEndpoint(dialog, IDC_HOSTNAME_EDIT, host) ||
+        (repeater && !ReadFavoriteEndpoint(dialog, IDC_PROXY_EDIT, proxy))) {
+        FavoriteMessage(dialog, true);
+        return;
+    }
+    const std::wstring name = repeater ? host + L" | " + proxy : host;
+    HKEY key{};
+    LSTATUS status = RegCreateKeyExW(HKEY_CURRENT_USER, kFavoriteKey, 0, nullptr, 0,
+                                   KEY_SET_VALUE, nullptr, &key, nullptr);
+    if (status == ERROR_SUCCESS) {
+        // Use one value per endpoint: concurrent saves do not overwrite unrelated favorites.
+        const wchar_t empty[] = L"";
+        status = RegSetValueExW(key, name.c_str(), 0, REG_SZ,
+                               reinterpret_cast<const BYTE*>(empty), sizeof(empty));
+        RegCloseKey(key);
+    }
+    if (status != ERROR_SUCCESS) { FavoriteMessage(dialog, false); return; }
+    RefreshFavorites(dialog, name);
+}
+
+void RemoveFavorite(HWND dialog)
+{
+    const auto selected = SelectedFavorite(dialog);
+    if (selected.empty()) return;
+    HKEY key{};
+    LSTATUS status = RegOpenKeyExW(HKEY_CURRENT_USER, kFavoriteKey, 0, KEY_SET_VALUE, &key);
+    if (status == ERROR_SUCCESS) {
+        status = RegDeleteValueW(key, selected.c_str());
+        RegCloseKey(key);
+    }
+    if (status != ERROR_SUCCESS) { FavoriteMessage(dialog, false); return; }
+    RefreshFavorites(dialog);
+}
+
+void ApplyFavorite(SessionDialog* session, HWND dialog)
+{
+    const auto selected = SelectedFavorite(dialog);
+    if (selected.empty()) return;
+    const auto split = selected.find(L" | ");
+    const bool repeater = split != std::wstring::npos;
+    const auto host = selected.substr(0, split);
+    const auto proxy = repeater ? selected.substr(split + 3) : std::wstring{};
+    // Do not initiate a connection, load an unrelated profile, or modify authentication settings.
+    SendDlgItemMessageW(dialog, IDC_RADIODIRECT, BM_SETCHECK, repeater ? BST_UNCHECKED : BST_CHECKED, 0);
+    SendDlgItemMessageW(dialog, IDC_RADIOREPEATER, BM_SETCHECK, repeater ? BST_CHECKED : BST_UNCHECKED, 0);
+    session->ModeSwitch(dialog, repeater ? IDC_RADIOREPEATER : IDC_RADIODIRECT);
+    SetDlgItemTextW(dialog, IDC_HOSTNAME_EDIT, host.c_str());
+    SetDlgItemTextW(dialog, IDC_PROXY_EDIT, proxy.c_str());
+    EnableWindow(GetDlgItem(dialog, IDC_FAVORITE_REMOVE), TRUE);
+}
+} // namespace
 
 SessionDialog::SessionDialog(VNCOptions* pOpt, ClientConnection* pCC, CDSMPlugin* pDSMPlugin)
 {
@@ -229,6 +352,7 @@ BOOL CALLBACK SessDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 		l_this->SessHwnd = hwnd;
 		_this->InitDlgProc();
 		_this->InitLanguage(hwnd);
+		RefreshFavorites(hwnd);
 		HWND hExitCheck = GetDlgItem(hwnd, IDC_EXIT_CHECK); //PGM @ Advantig
 		SendMessage(hExitCheck, BM_SETCHECK, l_this->fExitCheck, 0); //PGM @ Advantig
 
@@ -244,7 +368,16 @@ BOOL CALLBACK SessDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 	case WM_COMMAND:
 		switch (LOWORD(wParam))
 		{
-		case IDC_ABOUT:
+		case IDC_FAVORITES:
+            if (HIWORD(wParam) == CBN_SELCHANGE) ApplyFavorite(_this, hwnd);
+            return TRUE;
+        case IDC_FAVORITE_ADD:
+            AddFavorite(hwnd);
+            return TRUE;
+        case IDC_FAVORITE_REMOVE:
+            RemoveFavorite(hwnd);
+            return TRUE;
+        case IDC_ABOUT:
 			ShowAboutBox();
 			break;
 		case IDC_RADIOREPEATER:
@@ -594,23 +727,9 @@ void SessionDialog::InitDlgProc(bool loadhost, bool initMruNeeded)
 		ModeSwitch(hwnd, IDC_RADIODIRECT);
 	}
 
-	HFONT font = CreateFont(
-		24,                        // nHeight
-		0,                         // nWidth
-		0,                         // nEscapement
-		0,                         // nOrientation
-		FW_BOLD,                 // nWeight
-		false,                     // bItalic
-		FALSE,                     // bUnderline
-		0,                         // cStrikeOut
-		ANSI_CHARSET,              // nCharSet
-		OUT_DEFAULT_PRECIS,        // nOutPrecision
-		CLIP_DEFAULT_PRECIS,       // nClipPrecision
-		DEFAULT_QUALITY,           // nQuality
-		DEFAULT_PITCH | FF_SWISS,  // nPitchAndFamily
-		_T("Arial"));                 // lpszFacename
-
-	SendMessage(GetDlgItem(hwnd, IDC_LOGO), WM_SETFONT, (WPARAM)font, TRUE);
+	// Use the dialog resource font rather than a fixed 24-pixel font.
+	// The system scales it with DPI and the title stays within its resource bounds.
+	SendMessage(GetDlgItem(hwnd, IDC_LOGO), WM_SETFONT, SendMessage(hwnd, WM_GETFONT, 0, 0), TRUE);
 }
 
 void SessionDialog::InitMRU(HWND hwnd)

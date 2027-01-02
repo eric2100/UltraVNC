@@ -129,7 +129,7 @@ $manifest = foreach ($relativePath in $remoteFiles) {
 $manifest | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stage 'payload.json') -Encoding utf8
 
 Invoke-BuildTool $InnoCompiler @((Join-Path $stage 'UltraVNC-ZhTW.iss'))
-$filename = 'UltraVNC-1.8.4.8-3-x64-zh-TW-Enhanced-Setup.exe'
+$filename = 'UltraVNC-1.8.4.8-dev-3-x64-zh-TW-Enhanced-Setup.exe'
 $installer = Join-Path $OutDir $filename
 Copy-Item -LiteralPath (Join-Path $stage "setupfile\$filename") -Destination $installer
 Get-FileHash -LiteralPath $installer -Algorithm SHA256

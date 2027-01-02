@@ -1,7 +1,7 @@
-name: Build 1.8.4.8-3 approved-upstream zh-TW candidate
+name: Build 1.8.4.8-dev-3 approved-upstream zh-TW candidate
 on:
   push:
-    branches: [qa/approved-1848-3-20270102]
+    branches: [feat/viewer-favorites-dev-3]
 permissions:
   contents: read
   actions: read
@@ -27,7 +27,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'Approved upstream commit missing' }
           git diff --exit-code FETCH_HEAD HEAD -- common/Clipboard.cpp common/Clipboard.h
           if ($LASTEXITCODE) { throw 'Unexpected protocol changes' }
-          python tests/zh_tw_release_test.py 1.8.4.8-3
+          python tests/zh_tw_release_test.py 1.8.4.8-dev-3
           if ($LASTEXITCODE) { throw 'Release identity failed' }
       - name: Test updater policy
         shell: powershell
@@ -77,6 +77,11 @@ jobs:
           Get-FileHash $setup
           Set-Content -NoNewline candidate-source.txt (git rev-parse HEAD)
           Set-Content -NoNewline candidate-sha256.txt (Get-FileHash $setup).Hash
+      - name: Verify actual Viewer favorites and connection layout
+        shell: pwsh
+        run: |
+          python tests/viewer_favorites_layout.py --viewer 'verify/{app}/vncviewer.exe'
+          if ($LASTEXITCODE) { throw 'Viewer favorites or layout regression' }
       - name: Verify installed Server and Viewer independently
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
@@ -100,7 +105,7 @@ jobs:
           }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: UltraVNC-1.8.4.8-3-x64-candidate
+          name: UltraVNC-1.8.4.8-dev-3-x64-candidate
           path: |
             out/zh-tw/*Setup.exe
             candidate-source.txt
@@ -115,6 +120,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 tests/content_paste_test.py
+      - run: python3 tests/viewer_favorites_layout.py
   regression-windows:
     runs-on: windows-2022
     timeout-minutes: 25
@@ -186,20 +192,20 @@ jobs:
             if([BitConverter]::ToUInt16($bytes,$pe+4) -ne 0x14c) {throw "Not x86: $($item[1])"}
             Copy-Item $matches[0].FullName "candidate-x86/$($item[2])"
           }
-          @('Unofficial 1.8.4.8-3 x86 candidate binary bundle; not an installer.',
+          @('Unofficial 1.8.4.8-dev-3 x86 candidate binary bundle; not an installer.',
             'Viewer/Server and two 32-bit Traditional Chinese language DLLs only.',
             'Do not overwrite an existing installation or use x64 update scripts. Secure GUI/registry integration is verified only on x64.',
             "Source: $(git rev-parse HEAD)") | Set-Content candidate-x86/README.txt
           Get-ChildItem candidate-x86 -Recurse -File | Get-FileHash | Format-Table -AutoSize
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: UltraVNC-1.8.4.8-3-x86-binaries-zh-TW
+          name: UltraVNC-1.8.4.8-dev-3-x86-binaries-zh-TW
           path: candidate-x86
           if-no-files-found: error
           retention-days: 14
   live-windows:
     needs: build
-    if: github.repository == 'eric2100/UltraVNC' && github.ref == 'refs/heads/qa/approved-1848-3-20270102'
+    if: github.repository == 'eric2100/UltraVNC' && github.ref == 'refs/heads/feat/viewer-favorites-dev-3'
     runs-on: ${{ matrix.image }}
     timeout-minutes: 50
     strategy:
@@ -236,11 +242,11 @@ jobs:
           if ($LASTEXITCODE) {throw "Dependencies"}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: UltraVNC-1.8.4.8-3-x64-candidate
+          name: UltraVNC-1.8.4.8-dev-3-x64-candidate
           path: tests/zh-tw-live/candidate
       - name: Verify the exact installer built in this run
         run: |
-          $setup=(Get-ChildItem candidate -Recurse -Filter UltraVNC-1.8.4.8-3-x64-zh-TW-Enhanced-Setup.exe).FullName
+          $setup=(Get-ChildItem candidate -Recurse -Filter UltraVNC-1.8.4.8-dev-3-x64-zh-TW-Enhanced-Setup.exe).FullName
           $shaFile=(Get-ChildItem candidate -Recurse -Filter candidate-sha256.txt).FullName
           $sourceFile=(Get-ChildItem candidate -Recurse -Filter candidate-source.txt).FullName
           if ((Get-Content $sourceFile -Raw).Trim() -ne (git rev-parse HEAD)) { throw 'Wrong source identity' }

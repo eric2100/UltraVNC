@@ -85,12 +85,12 @@ if (Find-ForkUpdate $tenth $stable.tag_name) { throw 'Dev downgrade offered' }
 Write-Host 'PASS new fork tag, numeric revision, stable ordering, old-tag rejection, asset verification'
 
 # Verify migration to the upstream source version and prevent downgrade.
-$newSourceTag = 'v1.8.4.8-3'
-$newSourceName = 'UltraVNC-1.8.4.8-3-x64-zh-TW-Enhanced-Setup.exe'
+$newSourceTag = 'v1.8.4.8-dev-3'
+$newSourceName = 'UltraVNC-1.8.4.8-dev-3-x64-zh-TW-Enhanced-Setup.exe'
 $newSourceRelease = New-TestRelease $newSourceTag $newSourceName
 if ((Find-ForkUpdate @($tenth,$newSourceRelease) $second Beta).Tag -cne $newSourceTag) { throw 'Source-version upgrade not selected' }
 if (Find-ForkUpdate @($tenth,$stable,$newSourceRelease) $newSourceTag) { throw 'Downgrade or same-version update offered' }
-Write-Host 'PASS 1.8.4.6-dev-7 to 1.8.4.8-3 migration and downgrade rejection'
+Write-Host 'PASS 1.8.4.6-dev-7 to 1.8.4.8-dev-3 migration and downgrade rejection'
 
 $now = [datetime]::UtcNow.Ticks
 if (!(Test-UpdateDue $true $null $null $now)) { throw 'First check' }
@@ -111,3 +111,14 @@ if ((Find-ForkUpdate @($stable,$newSourceRelease) $first Beta).Tag -ne $newSourc
 $newSourceRelease.draft = $true
 if (Find-ForkUpdate $newSourceRelease $second Beta) { throw 'Draft accepted' }
 Write-Host 'PASS stable, prerelease, dev, draft and mixed channels'
+
+# Old preview labels without -dev must not be offered as upgrades from dev-3.
+foreach ($revision in 1,2,3) {
+    $legacyTag = "v1.8.4.8-$revision"
+    $legacy = New-TestRelease $legacyTag "UltraVNC-1.8.4.8-$revision-x64-zh-TW-Enhanced-Setup.exe"
+    $legacy | Add-Member -NotePropertyName prerelease -NotePropertyValue $true
+    if (Find-ForkUpdate $legacy $newSourceTag Beta) { throw 'Legacy preview downgrade offered' }
+}
+$next = New-TestRelease 'v1.8.4.8-dev-4' 'UltraVNC-1.8.4.8-dev-4-x64-zh-TW-Enhanced-Setup.exe'
+if ((Find-ForkUpdate $next $newSourceTag Beta).Tag -ne $next.tag_name) { throw 'Next preview missing' }
+if (Find-ForkUpdate $next $newSourceTag Stable) { throw 'Preview leaked into stable' }

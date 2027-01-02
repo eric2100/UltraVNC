@@ -245,7 +245,7 @@ function Install-RemoteUpdate {
         Write-Host '檔案更新完成，正在啟動 UltraVNC 服務。'
         $service.Start()
         Confirm-UpdateService $target $expectedPorts
-        Write-Host "已更新至 1.8.4.8-3，服務正在執行。備份：$backup"
+        Write-Host "已更新至 1.8.4.8-dev-3，服務正在執行。備份：$backup"
     } catch {
         $updateError = $_
         if ($restartService) {

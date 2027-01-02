@@ -353,6 +353,9 @@
 #define IDC_SAVE_PASSWORD               2083
 #define IDC_USE_VENCRYPT                2084
 #define IDC_PREFER_VNCAUTH              2085
+#define IDC_FAVORITES                    2086
+#define IDC_FAVORITE_ADD                 2087
+#define IDC_FAVORITE_REMOVE              2088
 #define IDC_STATIC_SPLIT                9000
 #define IDC_HOSTNAME_DEL                9001
 #define ID_SESSION_SET_CRECT            32777
@@ -882,13 +885,16 @@
 #define IDS_TW_ERR_DH_AGREE                        50583
 #define IDS_TW_ERR_DH_DERIVE                       50584
 #define IDS_TW_ERR_DH_ENCRYPT                      50585
+#define IDS_FAVORITES_TITLE                        50586
+#define IDS_FAVORITES_INVALID                      50587
+#define IDS_FAVORITES_ERROR                        50588
 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NO_MFC                     1
 #define _APS_NEXT_RESOURCE_VALUE        242
 #define _APS_NEXT_COMMAND_VALUE         50029
-#define _APS_NEXT_CONTROL_VALUE         2085
+#define _APS_NEXT_CONTROL_VALUE         2089
 #define _APS_NEXT_SYMED_VALUE           154
 #endif
 #endif
